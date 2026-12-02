@@ -6,6 +6,44 @@ with which one they apply to. The core `zerobucket` package's version
 history continues below unbroken; `django-zerobucket` starts its own
 version sequence from 0.1.0.
 
+## Python `zerobucket` [0.36.0] - 2026-11-22
+
+Faster PostgreSQL reads, sync and async: about 3x for large images. No API change and the same bytes and values come back.
+
+### Changed
+
+- **`get()`, `get_many()` and the chunk reads behind `get_stream()` now ask PostgreSQL for binary-format results** (`binary=True` on the
+  three queries that return image bytes), in classic and dedup mode, in `PostgresBackend` and `AsyncPostgresBackend`. A `bytea` then
+  arrives as the raw bytes instead of a hex string that psycopg has to decode. Measured on PostgreSQL 16 with psycopg 3.3.9 (C
+  implementation), interleaved in one process: `get()` of a ~10 MB image 80.6 ms -> 23.4 ms (sync) and 79.6 ms -> 26.2 ms (async);
+  ~1 MB 5.1 ms -> 1.8 ms; ~100 KB 0.46 ms -> 0.31 ms; `get_stream()` of ~10 MB 49 ms -> 19.5 ms. Peak memory reading a 25 MB row
+  falls from 182 MB to 111 MB. In binary a bytea is `n` bytes on the wire instead of `2n + 2`, so a real network should favour it
+  further (arithmetic, not measured). Queries that return no image bytes (metadata, exists, the stream size lookup) stay in text format,
+  and so do the read in `tier_to_object_storage()` and the migration reads.
+
+### Not done
+
+- **The base64 idea (item #9 as first written) was measured and rejected: it is slower in Python, 1.19x to 1.41x the time of the
+  existing text format at every size.** It helped the npm package because node-postgres decodes hex in JavaScript; psycopg's C
+  implementation decodes hex quickly already. Binary results were not on the original list; they are what the measurement found.
+
+### Added
+
+- `benchmarks/bytea_read_formats.py` (modes `latency`, `library`, `memory`) and a "Reading bytea: text, base64 or binary" section in
+  `benchmarks/RESULTS.md` with the full tables and caveats, plus a note by the old `Get` column that it was measured before this release.
+- `tests/test_postgres_binary_reads.py` (16 tests): a spy on psycopg's cursors proves `binary=True` is sent on exactly the read queries
+  (sync, async, classic, dedup, caller-supplied connection) and not on the others; and that values are unchanged for a filename with a
+  quote and non-ASCII characters, a long filename, no filename, a PDF with NULL width and height, a tiered image whose `data` is NULL,
+  and stream chunk sizes of 1000, 4096, n/3+1, n-1, n, n+1 and 10n.
+
+### Verified
+
+- A before/after snapshot of 108 results from every read path (sync classic, dedup and tiered; async classic and dedup; `get`,
+  `get_many` with a missing id, `get_stream` at four chunk sizes) is identical.
+- The full Python suite against real PostgreSQL 16, MariaDB 10.11 and an S3 server: 964 passed, 2 skipped (MySQL-only tests that do not
+  apply on the PostgreSQL leg). The PostgreSQL tests also pass on Python 3.10 and with psycopg 3.1.0, the minimum the package declares.
+  Removing `binary=True` from each of the six call sites in turn made tests fail every time.
+
 ## django-zerobucket [0.3.0] - 2026-11-21
 
 Operations: opt-in image cleanup and an admin action to tier images. Tiering-aware URLs are not in this release (see the end).
