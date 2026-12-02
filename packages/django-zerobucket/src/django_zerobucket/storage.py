@@ -245,6 +245,16 @@ class ZeroBucketStorage(Storage):
     def delete(self, name: str) -> None:
         self._client.delete(name)
 
+    def tier_to_object_storage(self, name: str) -> bool:
+        """Moves this image's bytes into object storage (S3 and compatible).
+
+        True if this call moved it, False if it was already there. Raises ImageNotFoundError
+        for an unknown id, and StorageError if this storage has no `object_storage=` in its
+        OPTIONS. Reads, deletes and urls keep working exactly as before afterwards. Used by the
+        admin action in django_zerobucket.admin.
+        """
+        return self._client.tier_to_object_storage(name)
+
     def size(self, name: str) -> int:
         """Uses metadata() rather than get() -- doesn't pull the
         (potentially large) image bytes just to answer "how big is
