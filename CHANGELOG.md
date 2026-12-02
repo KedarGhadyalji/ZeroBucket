@@ -6,7 +6,52 @@ with which one they apply to. The core `zerobucket` package's version
 history continues below unbroken; `django-zerobucket` starts its own
 version sequence from 0.1.0.
 
-## django-zerobucket [0.2.0] - 2026-11-19
+## django-zerobucket [0.3.0] - 2026-11-21
+
+Operations: opt-in image cleanup and an admin action to tier images. Tiering-aware URLs are not in this release (see the end).
+
+### Added
+
+- **`django_zerobucket.signals.connect_cleanup(Model, fields=None, *, delete=True, replace=True, check_references=True)`**, opt-in, per
+  model, from `ready()`. It deletes a model's ZeroBucket images when an instance is deleted (including `QuerySet.delete()` and cascades),
+  and the previous image when an instance is saved with a different one or the field is cleared. Because it deletes data it is
+  conservative: nothing is deleted until the transaction commits (`transaction.on_commit`), so a rolled-back delete or save loses
+  nothing; an image another row of the same model still uses is kept; only fields on a `ZeroBucketStorage` are ever touched, and naming
+  any other raises `ImproperlyConfigured`; a failed deletion is logged (logger `django_zerobucket`) and never raises. Saving with
+  `update_fields` that exclude the image skips the extra "what was the old image" query, and raw saves (fixtures) do nothing.
+  `disconnect_cleanup(Model)` undoes it, and calling `connect_cleanup` again for the same model replaces the connection instead of
+  stacking. Deleting a tiered image also removes its object-storage copy (core's `delete()` does that). `QuerySet.update()`,
+  `bulk_update()` and raw SQL send no save signals, so they cannot trigger the replace half.
+- **`django_zerobucket.admin.tier_selected_images`**, an admin action ("Move selected images to object storage") for
+  `ModelAdmin.actions`. It tiers every ZeroBucket image field of the selected objects (or the ones named in the ModelAdmin's
+  `zerobucket_fields`), counts moved / already tiered / not found / failed, shows the first error, and carries on past a failed image.
+  It needs `object_storage` in the storage's `OPTIONS` and says so, changing nothing, if it is missing. Only users with the change
+  permission are offered it. One click handles at most 100 objects (`ZEROBUCKET_ADMIN_TIER_LIMIT`, `None` for no limit) so an admin
+  request cannot run for minutes; the message says when it stopped early and points at `manage.py zerobucket_tier --all`.
+- `ZeroBucketStorage.tier_to_object_storage(name)`, the sync wrapper the action uses (True if moved, False if already tiered).
+- Tests: `tests/test_cleanup.py` (28) and `tests/test_admin_action.py` (16), 106 in all with the existing 62. Each behaviour above was
+  reverted in turn and a test failed (two tests were strengthened after a first round showed a mutation surviving). The admin action was
+  also run through a real Django admin changelist POST, with the real messages framework, a real S3 server and a scratch database: the
+  action was offered, 3 images moved and stayed readable, a second run said "3 already in object storage".
+
+### Changed
+
+- README: new "Cleaning up deleted and replaced images" and "Admin: move images to object storage" sections; the "no signal-based
+  cleanup" bullet is gone (it was only a recipe before); the "no tiering-aware URLs" bullet now says why.
+- Test app: a second model (`Album`, two optional ZeroBucket image fields and a file on another storage) and its migration.
+
+### Fixed
+
+- The 0.2.0 entry below is now dated 2026-11-21, the day it was published (it said 2026-11-19, written before the release).
+
+### Not done
+
+- **Tiering-aware URLs.** `storage.url()` still always points at the serving view, which serves an image the same way before and after
+  it is tiered, so URLs do not break. Redirecting to a direct, presigned object-storage URL needs two things the core library does not
+  have: a way to ask whether an image is tiered, and presigned URLs on `ObjectStorage` (its S3 client is private and metadata does not
+  say where the bytes are). That is a core change, so it is left for a decision rather than reaching into private attributes.
+
+## django-zerobucket [0.2.0] - 2026-11-21
 
 Async support, on the core library's async client, plus a Django CI job (the package had none).
 

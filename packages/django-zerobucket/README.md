@@ -230,17 +230,13 @@ in a cron job or CI/deploy step, not just interactively.
   leverage, more idiomatic choice for a first pass -- it composes with
   Django's existing `FileField`/`ImageField`, forms, and admin, rather
   than asking every adopting project to learn a new field type.
-- **No signal-based cleanup.** Django does not automatically delete
-  storage files when a model instance is deleted (this is a general
-  Django behavior, not specific to this backend -- confirmed directly,
-  not assumed) -- if you want images cleaned up when their owning model
-  is deleted, add a `post_delete` signal calling `instance.photo.delete()`
-  yourself, same as you would with any other Django Storage backend.
-- **No `dedup=True`/tiering-aware URLs.** Both are fully supported at
-  the core `zerobucket` client level (pass the relevant options through
-  `STORAGES`' `OPTIONS`) and work transparently through this adapter --
-  there's just no Django-specific UI/behavior built on top of them yet
-  (e.g. an admin action to bulk-tier selected objects).
+- **No tiering-aware URLs.** `storage.url()` always points at the serving view,
+  and the view serves an image the same way before and after it is tiered
+  (it streams it from object storage), so URLs never break when you tier. What
+  there is no support for is handing the browser a direct, presigned object
+  storage URL instead of streaming through Django. That needs two things the
+  core library does not have yet: a way to ask whether an image is tiered, and
+  presigned URLs on `ObjectStorage`.
 
 ## Development
 

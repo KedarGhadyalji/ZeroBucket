@@ -82,7 +82,9 @@ Requires Python 3.10+ and a PostgreSQL 13+ database (uses
 Using Django? See [`django-zerobucket`](packages/django-zerobucket) --
 a separate package, a Storage backend adapter that plugs ZeroBucket into
 your existing `FileField`/`ImageField`, with async storage methods and an
-async serving view for ASGI (`pip install django-zerobucket`).
+async serving view for ASGI, opt-in cleanup of images when a model is deleted
+or changed, and an admin action to move images to object storage
+(`pip install django-zerobucket`).
 
 ## Usage
 
@@ -1224,6 +1226,8 @@ zerobucket/
 │       │   ├── storage.py      # ZeroBucketStorage(Storage)
 │       │   ├── views.py        # ServeImageView, AsyncServeImageView
 │       │   ├── urls.py / urls_async.py  # the sync / async serving route
+│       │   ├── signals.py      # connect_cleanup(): opt-in image cleanup
+│       │   ├── admin.py        # tier_selected_images admin action
 │       │   └── management/commands/  # zerobucket_info/verify/tier
 │       └── tests/
 ├── benchmarks/
