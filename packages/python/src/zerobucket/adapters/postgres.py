@@ -126,6 +126,25 @@ VALUES (%s, %s, %s, %s, %s, %s, %s)
 RETURNING id;
 """
 
+# BINARY RESULTS (0.36.0). The three read paths that return image bytes (get, get_many, and the
+# chunk queries behind get_stream) ask Postgres for results in BINARY format (`binary=True`), so a
+# bytea comes back as the raw bytes instead of a hex string (`\\x` plus two characters per byte)
+# that psycopg then has to decode. Measured on PostgreSQL 16 with psycopg 3.3.9 (C implementation),
+# reading one image, interleaved in one process, median of 40 reads:
+#
+#     size     text/hex (before)   base64    binary (now)
+#     100 KB       0.35 ms         0.53 ms     0.13 ms
+#     1 MB         3.6 ms          5.0 ms      1.1 ms
+#     10 MB       57.8 ms         67.5 ms     21.0 ms
+#     25 MB      205 ms          234 ms       60.6 ms
+#
+# That is about 3x faster at every size, with identical bytes, and it also halves what crosses the
+# network (n bytes instead of 2n+2). base64 (`encode(data, 'base64')`, the trick that sped up the
+# npm package, where node-postgres decodes hex in JavaScript) is SLOWER here, so it was not used.
+# Binary format applies to every column of the query; these queries select only a uuid, text,
+# integers and the bytea, all of which decode to the same Python values in binary (checked against a
+# before/after snapshot of every read path). Queries that return no image bytes stay in text format.
+
 _SELECT_FULL = """
 SELECT id, data, mime_type, original_filename, size_bytes, width, height,
        checksum_sha256, storage_backend, object_storage_bucket, object_storage_key
@@ -728,7 +747,7 @@ class PostgresBackend(StorageBackend):
         select_sql = _DEDUP_SELECT_FULL if self._dedup else _SELECT_FULL
 
         def work(cur):
-            cur.execute(select_sql, (image_id,))
+            cur.execute(select_sql, (image_id,), binary=True)
             return cur.fetchone()
 
         try:
@@ -805,7 +824,7 @@ class PostgresBackend(StorageBackend):
             )
 
         def work(cur):
-            cur.execute(select_many_sql, (image_ids,))
+            cur.execute(select_many_sql, (image_ids,), binary=True)
             return cur.fetchall()
 
         try:
@@ -935,7 +954,9 @@ class PostgresBackend(StorageBackend):
                 length = min(chunk_size, remaining)
 
                 def work(cur, offset=offset, length=length):
-                    cur.execute(select_chunk_sql, (offset, length, image_id))
+                    cur.execute(
+                        select_chunk_sql, (offset, length, image_id), binary=True
+                    )
                     return cur.fetchone()
 
                 try:

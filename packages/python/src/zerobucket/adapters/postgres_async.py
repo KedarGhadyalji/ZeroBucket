@@ -446,7 +446,7 @@ class AsyncPostgresBackend(AsyncStorageBackend):
         select_sql = _DEDUP_SELECT_FULL if self._dedup else _SELECT_FULL
 
         async def work(cur):
-            await cur.execute(select_sql, (image_id,))
+            await cur.execute(select_sql, (image_id,), binary=True)
             return await cur.fetchone()
 
         try:
@@ -494,7 +494,7 @@ class AsyncPostgresBackend(AsyncStorageBackend):
             )
 
         async def work(cur):
-            await cur.execute(select_many_sql, (image_ids,))
+            await cur.execute(select_many_sql, (image_ids,), binary=True)
             return await cur.fetchall()
 
         try:
@@ -616,7 +616,9 @@ class AsyncPostgresBackend(AsyncStorageBackend):
                 length = min(chunk_size, remaining)
 
                 async def work(cur, offset=offset, length=length):
-                    await cur.execute(select_chunk_sql, (offset, length, image_id))
+                    await cur.execute(
+                        select_chunk_sql, (offset, length, image_id), binary=True
+                    )
                     return await cur.fetchone()
 
                 try:
