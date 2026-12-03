@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 from django.core.files.base import ContentFile
 from django.test import Client
+from zerobucket import ImageNotFoundError, ZeroBucket
 
 from django_zerobucket.storage import ZeroBucketStorage
 from tests.django_settings import ZEROBUCKET_DATABASE_URL
@@ -37,6 +38,21 @@ def test_content_disposition_includes_original_filename(zb_client, jpeg_bytes):
 
 def test_404_for_missing_image(zb_client):
     response = Client().get("/zerobucket-images/00000000-0000-0000-0000-000000000000/")
+    assert response.status_code == 404
+
+
+def test_an_image_deleted_between_the_two_calls_is_a_404_not_a_500(
+    zb_client, jpeg_bytes, monkeypatch
+):
+    """metadata() finds the row, then get_stream()'s own eager existence check no longer
+    does (the image was deleted in between). That must be a 404, as in the async view."""
+    name = _storage().save("x.jpg", ContentFile(jpeg_bytes))
+
+    def vanished(self, image_id, **kwargs):
+        raise ImageNotFoundError(image_id)
+
+    monkeypatch.setattr(ZeroBucket, "get_stream", vanished)
+    response = Client().get(f"/zerobucket-images/{name}/")
     assert response.status_code == 404
 
 
