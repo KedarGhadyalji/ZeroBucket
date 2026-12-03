@@ -61,15 +61,11 @@ class AsyncStorageBackend(ABC):
         """Persist a record and return its generated id."""
 
     @abstractmethod
-    async def put_many(
-        self, rows: list[dict], *, connection: object | None = None
-    ) -> list[str]:
+    async def put_many(self, rows: list[dict], *, connection: object | None = None) -> list[str]:
         """Insert multiple already-prepared rows; returns ids in the same order as `rows`."""
 
     @abstractmethod
-    async def get(
-        self, image_id: str, *, connection: object | None = None
-    ) -> StoredRecord | None:
+    async def get(self, image_id: str, *, connection: object | None = None) -> StoredRecord | None:
         """Fetch a full record including bytes, or None if it doesn't exist."""
 
     @abstractmethod

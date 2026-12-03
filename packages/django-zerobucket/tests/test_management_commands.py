@@ -73,9 +73,7 @@ def test_tier_single_id(zb_client, jpeg_bytes, capsys):
     with mock_aws():
         import boto3
 
-        boto3.client("s3", region_name="us-east-1").create_bucket(
-            Bucket="django-zb-cli-test"
-        )
+        boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="django-zb-cli-test")
 
         storage = _storage()
         name = storage.save("a.jpg", ContentFile(jpeg_bytes))

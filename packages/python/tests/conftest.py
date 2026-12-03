@@ -93,16 +93,12 @@ def _redacted_url() -> str:
 def pytest_report_header(config):
     lines = []
     if _DOTENV_LOADED:
-        lines.append(
-            "zerobucket: settings read from .env: " + ", ".join(_DOTENV_LOADED)
-        )
+        lines.append("zerobucket: settings read from .env: " + ", ".join(_DOTENV_LOADED))
     problem = _db_problem()
     if problem is None:
         lines.append(f"zerobucket: PostgreSQL reachable ({_redacted_url()})")
     else:
-        lines.append(
-            f"zerobucket: PostgreSQL NOT reachable ({_redacted_url()}): {problem}"
-        )
+        lines.append(f"zerobucket: PostgreSQL NOT reachable ({_redacted_url()}): {problem}")
         lines.append(
             "zerobucket: every test that needs it will be SKIPPED, not failed. "
             "Fix ZEROBUCKET_TEST_DATABASE_URL in .env (or in your shell; `set` only "

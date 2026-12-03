@@ -142,9 +142,7 @@ def optimize_image(
         if max_width is not None and working.width > max_width:
             ratio = max_width / working.width
             new_height = max(1, round(working.height * ratio))
-            working = working.resize(
-                (max_width, new_height), PILImage.Resampling.LANCZOS
-            )
+            working = working.resize((max_width, new_height), PILImage.Resampling.LANCZOS)
 
         save_kwargs: dict = {}
         if output_format == "JPEG":
@@ -184,9 +182,7 @@ def optimize_image(
         optimized_bytes = buf.getvalue()
 
     # Defense in depth: re-validate our own output before it's trusted.
-    revalidated = validate_image(
-        optimized_bytes, max_bytes=max_bytes, max_pixels=max_pixels
-    )
+    revalidated = validate_image(optimized_bytes, max_bytes=max_bytes, max_pixels=max_pixels)
 
     return OptimizationResult(
         data=optimized_bytes,

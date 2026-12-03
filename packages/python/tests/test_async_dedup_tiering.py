@@ -168,9 +168,7 @@ async def test_sync_and_async_dedup_share_the_same_tables(make, target):
         assert (await async_zb.get(sync_id)).data == red
         assert sync_zb.get(async_id).data == red
         await async_zb.delete(sync_id)
-        assert (
-            sync_zb.get(async_id).data == red
-        )  # the async delete kept the shared blob
+        assert sync_zb.get(async_id).data == red  # the async delete kept the shared blob
     finally:
         sync_zb.close()
 
@@ -232,9 +230,7 @@ async def test_get_many_mixes_tiered_and_untiered_images(make, s3):
 async def test_delete_removes_the_tiered_object_and_reports_it(make, s3):
     client, bucket = s3
     events = []
-    zb = AsyncZeroBucket(
-        backend=make(object_storage=_store(bucket), on_operation=events.append)
-    )
+    zb = AsyncZeroBucket(backend=make(object_storage=_store(bucket), on_operation=events.append))
     ids = [await zb.put(_jpeg((i, i, i))) for i in (1, 2, 3)]
     for image_id in ids:
         await zb.tier_to_object_storage(image_id)
@@ -270,9 +266,7 @@ async def test_a_failed_object_cleanup_never_fails_an_async_delete(make, s3):
     assert len(failed) == 1 and failed[0].success is False and "boom" in failed[0].error
 
 
-async def test_a_failed_upload_rolls_back_and_leaves_the_image_in_the_database(
-    make, s3, target
-):
+async def test_a_failed_upload_rolls_back_and_leaves_the_image_in_the_database(make, s3, target):
     _, bucket = s3
     backend = make(object_storage=_store(bucket))
     zb = AsyncZeroBucket(backend=backend)
@@ -327,9 +321,7 @@ async def test_sync_and_async_tiering_interoperate(make, s3, target):
 
         assert sync_zb.tier_to_object_storage(sync_id) is True  # tiered by SYNC...
         assert (await async_zb.get(sync_id)).data == a_data  # ...read by ASYNC
-        assert (
-            await async_zb.tier_to_object_storage(async_id) is True
-        )  # tiered by ASYNC...
+        assert await async_zb.tier_to_object_storage(async_id) is True  # tiered by ASYNC...
         assert sync_zb.get(async_id).data == b_data  # ...read by SYNC
         assert await async_zb.tier_to_object_storage(sync_id) is False  # already tiered
     finally:
@@ -365,17 +357,13 @@ async def test_a_slow_upload_does_not_block_the_event_loop(make, s3):
         assert await zb.tier_to_object_storage(image_id) is True
     finally:
         task.cancel()
-    assert (
-        ticks >= 5
-    ), f"the event loop was blocked during the upload (only {ticks} ticks)"
+    assert ticks >= 5, f"the event loop was blocked during the upload (only {ticks} ticks)"
 
 
 # ---- the client ------------------------------------------------------------------------------
 
 
-async def test_async_client_database_url_accepts_dedup_and_object_storage(
-    _db_available, s3
-):
+async def test_async_client_database_url_accepts_dedup_and_object_storage(_db_available, s3):
     from .conftest import TEST_DATABASE_URL
     from .test_cli_backends import Target, _drop_everything
 
@@ -391,9 +379,7 @@ async def test_async_client_database_url_accepts_dedup_and_object_storage(
         await dedup_zb.close()
     _drop_everything(pg)
 
-    tier_zb = AsyncZeroBucket(
-        database_url=TEST_DATABASE_URL, object_storage=_store(bucket)
-    )
+    tier_zb = AsyncZeroBucket(database_url=TEST_DATABASE_URL, object_storage=_store(bucket))
     try:
         image_id = await tier_zb.put(_jpeg((1, 2, 3)))
         assert await tier_zb.tier_to_object_storage(image_id) is True

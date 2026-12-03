@@ -68,9 +68,7 @@ def short_busy_timeout(monkeypatch):
 @pytest.fixture(params=["blobopen", "substr"])
 def impl(request, monkeypatch):
     if request.param == "blobopen" and not hasattr(sqlite3.Connection, "blobopen"):
-        pytest.skip(
-            "this Python has no Connection.blobopen (3.10): only the fallback exists"
-        )
+        pytest.skip("this Python has no Connection.blobopen (3.10): only the fallback exists")
     monkeypatch.setattr(sqlite_mod, "_HAS_BLOBOPEN", request.param == "blobopen")
     return request.param
 
@@ -107,9 +105,7 @@ def _storage_backend(path: str, image_id: str) -> str:
 @pytest.fixture(params=["classic", "dedup"])
 def stream_zb(request, path):
     events = []
-    backend = SQLiteBackend(
-        path, dedup=(request.param == "dedup"), on_operation=events.append
-    )
+    backend = SQLiteBackend(path, dedup=(request.param == "dedup"), on_operation=events.append)
     zb = ZeroBucket(backend=backend)
     yield zb, backend, events
     zb.close()
@@ -148,9 +144,7 @@ def test_get_stream_event_time_excludes_the_consumers_pauses(impl, stream_zb):
         count += 1
         time.sleep(0.15)  # a slow consumer
     assert count > 1
-    assert all(e.duration_seconds < 0.1 for e in events), [
-        e.duration_seconds for e in events
-    ]
+    assert all(e.duration_seconds < 0.1 for e in events), [e.duration_seconds for e in events]
 
 
 def test_get_stream_chunk_failure_reports_a_failure_event(impl, path):
@@ -214,9 +208,7 @@ def test_get_stream_lookup_with_max_retries_zero_is_not_retried(path, monkeypatc
     with pytest.raises(StorageError, match="locked"):
         backend.get_stream("00000000-0000-0000-0000-000000000000")
     assert len(calls) == 1
-    assert (
-        len(events) == 1 and events[0].success is False and events[0].retry_count == 0
-    )
+    assert len(events) == 1 and events[0].success is False and events[0].retry_count == 0
 
 
 def test_get_stream_non_retryable_lookup_failure_is_reported_once(path):
@@ -261,18 +253,14 @@ def test_get_stream_with_caller_connection_reports_but_never_retries(impl, path)
 
 def test_get_stream_tiered_row_reports_only_the_lookup(path, object_store):
     events = []
-    backend = SQLiteBackend(
-        path, object_storage=object_store, on_operation=events.append
-    )
+    backend = SQLiteBackend(path, object_storage=object_store, on_operation=events.append)
     zb = ZeroBucket(backend=backend)
     data = _noisy_jpeg()
     image_id = zb.put(data)
     assert backend.tier_to_object_storage(image_id) is True
     events.clear()
     assert b"".join(zb.get_stream(image_id, chunk_size=1000)) == data
-    assert [e.operation for e in events] == [
-        "get_stream"
-    ]  # the S3 reads are not SQLite
+    assert [e.operation for e in events] == ["get_stream"]  # the S3 reads are not SQLite
     zb.close()
 
 
@@ -325,16 +313,12 @@ def test_tier_reports_one_event_for_each_outcome(tier_env):
     backend, _zb, image_id, events, _path = tier_env
     assert backend.tier_to_object_storage(image_id) is True
     assert backend.tier_to_object_storage(image_id) is False
-    assert (
-        backend.tier_to_object_storage("00000000-0000-0000-0000-000000000000") is None
-    )
+    assert backend.tier_to_object_storage("00000000-0000-0000-0000-000000000000") is None
     assert [e.operation for e in events] == ["tier_to_object_storage"] * 3
     assert all(e.success and e.error is None and e.retry_count == 0 for e in events)
 
 
-def test_tier_failed_upload_is_reported_not_retried_and_leaves_the_row(
-    tier_env, object_store
-):
+def test_tier_failed_upload_is_reported_not_retried_and_leaves_the_row(tier_env, object_store):
     backend, _zb, image_id, events, path = tier_env
     uploads = []
 
@@ -419,9 +403,7 @@ def test_tier_stuck_lock_fails_after_retries_without_uploading(
         holder.execute("ROLLBACK;")
         holder.close()
     assert uploads == []  # never got the write lock, so never uploaded
-    assert (
-        len(events) == 1 and events[0].success is False and events[0].retry_count == 2
-    )
+    assert len(events) == 1 and events[0].success is False and events[0].retry_count == 2
     assert _storage_backend(path, image_id) == "sqlite"
 
 
@@ -439,9 +421,7 @@ def test_tier_max_retries_zero_is_a_single_attempt(tier_env, short_busy_timeout)
     assert len(events) == 1 and events[0].retry_count == 0
 
 
-def test_tier_with_caller_connection_reports_but_never_retries(
-    tier_env, short_busy_timeout
-):
+def test_tier_with_caller_connection_reports_but_never_retries(tier_env, short_busy_timeout):
     backend, _zb, image_id, events, path = tier_env
     mine = sqlite3.connect(path, isolation_level=None, timeout=0.05)
     try:
@@ -452,9 +432,7 @@ def test_tier_with_caller_connection_reports_but_never_retries(
         mine.close()
 
 
-def test_tier_with_caller_connection_does_not_retry_a_lock_error(
-    tier_env, short_busy_timeout
-):
+def test_tier_with_caller_connection_does_not_retry_a_lock_error(tier_env, short_busy_timeout):
     backend, _zb, image_id, events, path = tier_env
     mine = sqlite3.connect(path, isolation_level=None, timeout=0.05)
     holder = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
@@ -466,9 +444,7 @@ def test_tier_with_caller_connection_does_not_retry_a_lock_error(
         holder.execute("ROLLBACK;")
         holder.close()
         mine.close()
-    assert (
-        len(events) == 1 and events[0].success is False and events[0].retry_count == 0
-    )
+    assert len(events) == 1 and events[0].success is False and events[0].retry_count == 0
 
 
 def test_tier_without_object_storage_raises_before_any_event(path):
@@ -516,17 +492,12 @@ async def test_async_tier_reports_one_event_for_each_outcome(async_tier_env):
     backend, _zb, image_id, events, _path = async_tier_env
     assert await backend.tier_to_object_storage(image_id) is True
     assert await backend.tier_to_object_storage(image_id) is False
-    assert (
-        await backend.tier_to_object_storage("00000000-0000-0000-0000-000000000000")
-        is None
-    )
+    assert await backend.tier_to_object_storage("00000000-0000-0000-0000-000000000000") is None
     assert [e.operation for e in events] == ["tier_to_object_storage"] * 3
     assert all(e.success and e.error is None and e.retry_count == 0 for e in events)
 
 
-async def test_async_tier_failed_upload_is_reported_not_retried(
-    async_tier_env, object_store
-):
+async def test_async_tier_failed_upload_is_reported_not_retried(async_tier_env, object_store):
     backend, _zb, image_id, events, path = async_tier_env
     uploads = []
 
@@ -538,15 +509,11 @@ async def test_async_tier_failed_upload_is_reported_not_retried(
     with pytest.raises(StorageError, match="Failed to tier"):
         await backend.tier_to_object_storage(image_id)
     assert len(uploads) == 1
-    assert (
-        len(events) == 1 and events[0].success is False and events[0].retry_count == 0
-    )
+    assert len(events) == 1 and events[0].success is False and events[0].retry_count == 0
     assert _storage_backend(path, image_id) == "sqlite"
 
 
-async def test_async_tier_retries_the_whole_transaction(
-    async_tier_env, object_store, monkeypatch
-):
+async def test_async_tier_retries_the_whole_transaction(async_tier_env, object_store, monkeypatch):
     backend, zb, image_id, events, path = async_tier_env
     uploads = []
     real_upload = object_store.upload
@@ -573,9 +540,7 @@ async def test_async_tier_retries_the_whole_transaction(
     assert (await zb.get(image_id)).data
 
 
-async def test_async_tier_retries_real_lock_contention(
-    async_tier_env, short_busy_timeout
-):
+async def test_async_tier_retries_real_lock_contention(async_tier_env, short_busy_timeout):
     backend, _zb, image_id, events, path = async_tier_env
     backend._max_retries = 8  # noqa: SLF001
     backend._retry_base_delay = 0.1  # noqa: SLF001
@@ -609,9 +574,7 @@ async def test_async_tier_stuck_lock_fails_without_uploading(
         holder.execute("ROLLBACK;")
         holder.close()
     assert uploads == []
-    assert (
-        len(events) == 1 and events[0].success is False and events[0].retry_count == 2
-    )
+    assert len(events) == 1 and events[0].success is False and events[0].retry_count == 2
 
 
 async def test_async_tier_with_caller_connection_reports_once(async_tier_env):

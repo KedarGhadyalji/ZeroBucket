@@ -301,27 +301,20 @@ def tiered_images(tiered_backend):
     zb.close()
 
 
-def test_tier_moves_bytes_out_of_sqlite(
-    tiered_images, tiered_backend, object_store, jpeg_bytes
-):
+def test_tier_moves_bytes_out_of_sqlite(tiered_images, tiered_backend, object_store, jpeg_bytes):
     image_id = tiered_images.put(jpeg_bytes)
     assert tiered_backend.tier_to_object_storage(image_id) is True
     assert object_store.download(image_id) == jpeg_bytes
 
 
-def test_tier_is_idempotent_no_op_on_second_call(
-    tiered_images, tiered_backend, jpeg_bytes
-):
+def test_tier_is_idempotent_no_op_on_second_call(tiered_images, tiered_backend, jpeg_bytes):
     image_id = tiered_images.put(jpeg_bytes)
     assert tiered_backend.tier_to_object_storage(image_id) is True
     assert tiered_backend.tier_to_object_storage(image_id) is False
 
 
 def test_tier_not_found_returns_none(tiered_backend):
-    assert (
-        tiered_backend.tier_to_object_storage("00000000-0000-0000-0000-000000000000")
-        is None
-    )
+    assert tiered_backend.tier_to_object_storage("00000000-0000-0000-0000-000000000000") is None
 
 
 def test_tier_without_object_storage_configured_raises(sqlite_images, jpeg_bytes):
@@ -336,9 +329,7 @@ def test_get_works_identically_after_tiering(tiered_images, tiered_backend, jpeg
     assert tiered_images.get(image_id).data == jpeg_bytes
 
 
-def test_get_stream_delegates_to_object_storage_after_tiering(
-    tiered_images, tiered_backend
-):
+def test_get_stream_delegates_to_object_storage_after_tiering(tiered_images, tiered_backend):
     data = _bigger_jpeg_bytes()
     image_id = tiered_images.put(data)
     tiered_backend.tier_to_object_storage(image_id)
@@ -381,16 +372,12 @@ def test_failed_upload_leaves_row_completely_untouched(
     import sqlite3
 
     conn = sqlite3.connect(tiered_backend._database_path)  # noqa: SLF001
-    cur = conn.execute(
-        "SELECT storage_backend FROM zerobucket_images WHERE id = ?;", (image_id,)
-    )
+    cur = conn.execute("SELECT storage_backend FROM zerobucket_images WHERE id = ?;", (image_id,))
     assert cur.fetchone()[0] == "sqlite"
     conn.close()
 
 
-def test_tier_blocks_other_writes_for_its_duration(
-    tiered_backend, object_store, jpeg_bytes
-):
+def test_tier_blocks_other_writes_for_its_duration(tiered_backend, object_store, jpeg_bytes):
     """Confirms the documented coarse-lock tradeoff is real, not just
     described in the docstring: BEGIN IMMEDIATE during tiering should
     block a concurrent writer using a separate connection until the
@@ -431,9 +418,7 @@ def test_tier_blocks_other_writes_for_its_duration(
     assert upload_started.wait(timeout=5), "tier never reached the upload step"
     time.sleep(0.05)  # make sure BEGIN IMMEDIATE has definitely been issued
 
-    other_conn = sqlite3.connect(
-        tiered_backend._database_path, timeout=0.05
-    )  # noqa: SLF001
+    other_conn = sqlite3.connect(tiered_backend._database_path, timeout=0.05)  # noqa: SLF001
     try:
         with pytest.raises(sqlite3.OperationalError, match="locked"):
             other_conn.execute(
@@ -519,18 +504,14 @@ def test_dedup_schema_created(sqlite_path):
     conn = sqlite3.connect(sqlite_path)
     tables = {
         row[0]
-        for row in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table';"
-        ).fetchall()
+        for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table';").fetchall()
     }
     assert "zerobucket_blobs" in tables
     assert "zerobucket_image_refs" in tables
     conn.close()
 
 
-def test_dedup_put_identical_content_shares_one_blob(
-    dedup_images, jpeg_bytes, sqlite_path
-):
+def test_dedup_put_identical_content_shares_one_blob(dedup_images, jpeg_bytes, sqlite_path):
     id_a = dedup_images.put(jpeg_bytes)
     id_b = dedup_images.put(jpeg_bytes)
     assert id_a != id_b
@@ -618,9 +599,7 @@ def test_dedup_delete_many_decrements_correctly_for_shared_checksum(
     """Confirms delete_many()'s Counter-based decrement handles multiple
     ids sharing one checksum within a single call correctly, not just
     one-at-a-time delete()."""
-    ids = [
-        r.image_id for r in dedup_images.put_many([jpeg_bytes, jpeg_bytes, jpeg_bytes])
-    ]
+    ids = [r.image_id for r in dedup_images.put_many([jpeg_bytes, jpeg_bytes, jpeg_bytes])]
 
     results = dedup_images.delete_many(ids[:2])  # delete 2 of 3 refs
     assert all(r.deleted for r in results)

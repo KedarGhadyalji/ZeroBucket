@@ -178,9 +178,7 @@ def db(request):
         from zerobucket.adapters.mysql import _parse_database_url
 
         try:
-            pymysql.connect(
-                **_parse_database_url(TEST_MYSQL_URL), connect_timeout=3
-            ).close()
+            pymysql.connect(**_parse_database_url(TEST_MYSQL_URL), connect_timeout=3).close()
         except Exception as exc:  # noqa: BLE001
             pytest.skip(f"MySQL/MariaDB not reachable: {exc}")
     path = tempfile.mktemp(suffix=".db") if kind == "sqlite" else None
@@ -212,9 +210,7 @@ def _migrate(db: Db, **kw):
 
 def test_copies_every_row_keeping_ids_bytes_and_timestamps(db):
     ids = db.seed()
-    before = db.query(
-        "SELECT id, created_at, updated_at FROM zerobucket_images ORDER BY id;"
-    )
+    before = db.query("SELECT id, created_at, updated_at FROM zerobucket_images ORDER BY id;")
     events = []
     backend = db.dedup(on_operation=events.append)
     try:
@@ -233,13 +229,9 @@ def test_copies_every_row_keeping_ids_bytes_and_timestamps(db):
     finally:
         backend.close()
 
-    after = db.query(
-        "SELECT id, created_at, updated_at FROM zerobucket_image_refs ORDER BY id;"
-    )
+    after = db.query("SELECT id, created_at, updated_at FROM zerobucket_image_refs ORDER BY id;")
     assert after == before  # ids and BOTH timestamps survive exactly
-    assert sorted(
-        r[0] for r in db.query("SELECT ref_count FROM zerobucket_blobs;")
-    ) == [1, 2]
+    assert sorted(r[0] for r in db.query("SELECT ref_count FROM zerobucket_blobs;")) == [1, 2]
     assert db.count("zerobucket_images") == 3  # the classic table is untouched
     migrate_events = [e for e in events if e.operation == "migrate_to_dedup"]
     assert [e.success for e in migrate_events] == [True]
@@ -271,9 +263,7 @@ def test_can_be_run_again_and_picks_up_only_new_rows(db):
     assert third["already_migrated_skipped"] == 3
     assert third["distinct_blobs_created"] == 1
     # RED is now referenced three times, and was not double-counted by the re-runs.
-    assert sorted(
-        r[0] for r in db.query("SELECT ref_count FROM zerobucket_blobs;")
-    ) == [1, 3]
+    assert sorted(r[0] for r in db.query("SELECT ref_count FROM zerobucket_blobs;")) == [1, 3]
 
 
 def test_more_rows_than_one_batch_with_the_same_created_at(db):
@@ -297,9 +287,7 @@ def test_tiered_rows_are_skipped_and_counted(db):
     assert summary["tiered_rows_skipped"] == 1
     migrated = {r[0] for r in db.query("SELECT id FROM zerobucket_image_refs;")}
     assert migrated == {ids[0], ids[2]}
-    assert (
-        db.count("zerobucket_images") == 3
-    )  # the tiered row stays in the classic table
+    assert db.count("zerobucket_images") == 3  # the tiered row stays in the classic table
 
 
 def test_content_already_in_the_dedup_tables_is_merged_not_duplicated(db):
@@ -384,9 +372,7 @@ def test_two_migrations_started_at_once_copy_each_image_once(db):
     assert db.query("SELECT SUM(ref_count) FROM zerobucket_blobs;")[0][0] == 12
 
 
-def test_the_lock_is_released_only_after_the_transaction_committed(
-    mysql_db, monkeypatch
-):
+def test_the_lock_is_released_only_after_the_transaction_committed(mysql_db, monkeypatch):
     """If the named lock were released before the commit, a second migration could start while
     this one's rows are still invisible to it, and collide with them on the primary key.
     """
@@ -407,9 +393,7 @@ def test_the_lock_is_released_only_after_the_transaction_committed(
 
 
 def test_the_lock_is_free_again_after_a_failed_migration(mysql_db):
-    backend = (
-        mysql_db.dedup()
-    )  # no classic table -> the migration fails inside the lock
+    backend = mysql_db.dedup()  # no classic table -> the migration fails inside the lock
     try:
         with pytest.raises(StorageError):
             migrate_classic_to_dedup(backend)

@@ -38,9 +38,7 @@ def test_oversized_pdf_rejected_by_instance_level_max():
     validator = PDFValidator(max_bytes=100)
     data = _fake_pdf(b"x" * 200)
     with pytest.raises(ContentValidationError, match="exceeds the maximum"):
-        validator.validate(
-            data, max_bytes=10_000_000
-        )  # ZeroBucket's own limit is generous
+        validator.validate(data, max_bytes=10_000_000)  # ZeroBucket's own limit is generous
 
 
 def test_oversized_pdf_rejected_by_call_level_max():

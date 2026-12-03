@@ -94,9 +94,7 @@ def test_running_it_again_reports_them_as_already_tiered(tiering, zb_client):
     assert ma.last == (messages.SUCCESS, "2 already in object storage.")
 
 
-def test_all_the_models_zerobucket_fields_are_tiered_and_other_storages_are_not(
-    tiering, zb_client
-):
+def test_all_the_models_zerobucket_fields_are_tiered_and_other_storages_are_not(tiering, zb_client):
     _storage, object_storage = tiering
     a = Album(
         title="a",
@@ -109,14 +107,10 @@ def test_all_the_models_zerobucket_fields_are_tiered_and_other_storages_are_not(
     tier_selected_images(ma, None, Album.objects.all())
     assert ma.last == (messages.SUCCESS, "Moved 2 image(s) to object storage.")
     assert object_storage.exists(a.cover.name) and object_storage.exists(a.banner.name)
-    assert not object_storage.exists(
-        a.attachment.name
-    )  # a plain file is none of our business
+    assert not object_storage.exists(a.attachment.name)  # a plain file is none of our business
 
 
-def test_zerobucket_fields_on_the_modeladmin_limits_which_fields_are_tiered(
-    tiering, zb_client
-):
+def test_zerobucket_fields_on_the_modeladmin_limits_which_fields_are_tiered(tiering, zb_client):
     _storage, object_storage = tiering
     a = Album(
         title="a",
@@ -152,9 +146,7 @@ def test_objects_without_an_image_are_skipped(tiering, zb_client):
 # ---- the per-click limit -----------------------------------------------------
 
 
-def test_only_the_limit_is_processed_and_the_rest_is_explained(
-    tiering, zb_client, settings
-):
+def test_only_the_limit_is_processed_and_the_rest_is_explained(tiering, zb_client, settings):
     settings.ZEROBUCKET_ADMIN_TIER_LIMIT = 2
     for i in range(5):
         _product(f"p{i}", (i * 20, 40, 90))

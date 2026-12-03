@@ -98,10 +98,7 @@ def test_on_operation_reports_correct_operation_names(_db_available):
         zb.metadata(id1)
         zb.exists(id1)
 
-        ids = [
-            r.image_id
-            for r in zb.put_many([_jpeg_bytes((2, 2, 2)), _jpeg_bytes((3, 3, 3))])
-        ]
+        ids = [r.image_id for r in zb.put_many([_jpeg_bytes((2, 2, 2)), _jpeg_bytes((3, 3, 3))])]
         zb.get_many(ids)
         zb.delete_many(ids)
         zb.delete(id1)

@@ -150,9 +150,7 @@ def test_an_image_another_row_still_uses_is_kept(
     cleanup, zb_client, django_capture_on_commit_callbacks
 ):
     first = _product("first")
-    second = Product.objects.create(
-        name="copy", photo=first.photo.name
-    )  # same stored image
+    second = Product.objects.create(name="copy", photo=first.photo.name)  # same stored image
     image_id = first.photo.name
     with django_capture_on_commit_callbacks(execute=True):
         first.delete()
@@ -162,9 +160,7 @@ def test_an_image_another_row_still_uses_is_kept(
     assert not zb_client.exists(image_id)
 
 
-def test_check_references_off_deletes_a_shared_image(
-    zb_client, django_capture_on_commit_callbacks
-):
+def test_check_references_off_deletes_a_shared_image(zb_client, django_capture_on_commit_callbacks):
     connect_cleanup(Product, check_references=False)
     try:
         first = _product("first")
@@ -243,9 +239,7 @@ def test_saving_without_changing_the_image_deletes_nothing(
     assert zb_client.exists(image_id)
 
 
-def test_creating_an_instance_schedules_nothing(
-    cleanup, django_capture_on_commit_callbacks
-):
+def test_creating_an_instance_schedules_nothing(cleanup, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=False) as callbacks:
         _product()
     assert callbacks == []
@@ -257,9 +251,7 @@ def test_update_fields_that_exclude_the_image_do_not_even_read_the_old_value(
     p = _product()
     p.name = "renamed"
     with django_capture_on_commit_callbacks(execute=False) as callbacks:
-        with django_assert_num_queries(
-            1
-        ):  # just the UPDATE, no "what was the old image" SELECT
+        with django_assert_num_queries(1):  # just the UPDATE, no "what was the old image" SELECT
             p.save(update_fields=["name"])
     assert callbacks == []
 
@@ -276,9 +268,7 @@ def test_a_replaced_image_that_another_row_uses_is_kept(
     assert zb_client.exists(shared_id)
 
 
-def test_loading_fixtures_raw_does_nothing(
-    cleanup, zb_client, django_capture_on_commit_callbacks
-):
+def test_loading_fixtures_raw_does_nothing(cleanup, zb_client, django_capture_on_commit_callbacks):
     """A fixture whose image differs from the row in the database: loaddata is a raw save, and
     must not delete the image the row used to have."""
     p = _product()
@@ -330,9 +320,7 @@ def test_a_rolled_back_replace_keeps_the_old_image(
 # ---- configuration -----------------------------------------------------------
 
 
-def test_only_the_named_fields_are_managed(
-    zb_client, django_capture_on_commit_callbacks
-):
+def test_only_the_named_fields_are_managed(zb_client, django_capture_on_commit_callbacks):
     connect_cleanup(Album, fields=["cover"])
     try:
         a = Album(

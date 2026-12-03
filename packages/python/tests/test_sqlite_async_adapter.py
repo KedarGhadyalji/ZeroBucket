@@ -117,9 +117,7 @@ async def test_put_many_partial_failure_is_best_effort(async_sqlite_images):
 async def test_get_many_mixed_found_and_missing(async_sqlite_images):
     data = _jpeg_bytes()
     image_id = await async_sqlite_images.put(data)
-    results = await async_sqlite_images.get_many(
-        [image_id, "00000000-0000-0000-0000-000000000000"]
-    )
+    results = await async_sqlite_images.get_many([image_id, "00000000-0000-0000-0000-000000000000"])
     by_id = {r.image_id: r for r in results}
     assert by_id[image_id].success
     assert not by_id["00000000-0000-0000-0000-000000000000"].success
@@ -128,9 +126,7 @@ async def test_get_many_mixed_found_and_missing(async_sqlite_images):
 async def test_delete_many_mixed(async_sqlite_images):
     id_a = await async_sqlite_images.put(_jpeg_bytes())
     id_b = await async_sqlite_images.put(_jpeg_bytes())
-    results = await async_sqlite_images.delete_many(
-        [id_a, "00000000-0000-0000-0000-000000000000"]
-    )
+    results = await async_sqlite_images.delete_many([id_a, "00000000-0000-0000-0000-000000000000"])
     by_id = {r.image_id: r for r in results}
     assert by_id[id_a].deleted is True
     assert by_id["00000000-0000-0000-0000-000000000000"].deleted is False

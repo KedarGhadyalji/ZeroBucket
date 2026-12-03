@@ -78,9 +78,7 @@ async def test_put_oversized_input_rejected():
 
 
 async def test_put_disallowed_format_rejected():
-    zb = AsyncZeroBucket(
-        database_url=TEST_DATABASE_URL, allowed_formats=frozenset({"png"})
-    )
+    zb = AsyncZeroBucket(database_url=TEST_DATABASE_URL, allowed_formats=frozenset({"png"}))
     try:
         with pytest.raises(UnsupportedFormatError):
             await zb.put(_jpeg_bytes())
@@ -183,9 +181,7 @@ async def test_put_many_validation_runs_concurrently(async_images):
 async def test_get_many_mixed_found_and_missing(async_images):
     data = _jpeg_bytes()
     image_id = await async_images.put(data)
-    results = await async_images.get_many(
-        [image_id, "00000000-0000-0000-0000-000000000000"]
-    )
+    results = await async_images.get_many([image_id, "00000000-0000-0000-0000-000000000000"])
     by_id = {r.image_id: r for r in results}
     assert by_id[image_id].success
     assert by_id[image_id].image.data == data
@@ -199,9 +195,7 @@ async def test_get_many_empty_list(async_images):
 async def test_delete_many_mixed_existing_and_missing(async_images):
     id_a = await async_images.put(_jpeg_bytes())
     id_b = await async_images.put(_jpeg_bytes())
-    results = await async_images.delete_many(
-        [id_a, "00000000-0000-0000-0000-000000000000"]
-    )
+    results = await async_images.delete_many([id_a, "00000000-0000-0000-0000-000000000000"])
     by_id = {r.image_id: r for r in results}
     assert by_id[id_a].deleted is True
     assert by_id["00000000-0000-0000-0000-000000000000"].deleted is False
@@ -255,9 +249,7 @@ async def test_stream_to_writes_full_content_and_returns_count(async_images):
 
 async def test_stream_to_not_found_raises(async_images):
     with pytest.raises(ImageNotFoundError):
-        await async_images.stream_to(
-            "00000000-0000-0000-0000-000000000000", io.BytesIO()
-        )
+        await async_images.stream_to("00000000-0000-0000-0000-000000000000", io.BytesIO())
 
 
 # ---- lazy pool-open / migrate-once under concurrency ----------------------

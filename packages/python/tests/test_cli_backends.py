@@ -89,11 +89,7 @@ class Target:
 
     @property
     def args(self) -> list[str]:
-        return (
-            ["--sqlite", self.path]
-            if self.kind == "sqlite"
-            else ["--database-url", self.url]
-        )
+        return ["--sqlite", self.path] if self.kind == "sqlite" else ["--database-url", self.url]
 
     def backend(self, dedup: bool = False, **kw):
         if self.kind == "sqlite":
@@ -189,9 +185,7 @@ def target(request):
         from zerobucket.adapters.mysql import _parse_database_url
 
         try:
-            pymysql.connect(
-                **_parse_database_url(TEST_MYSQL_URL), connect_timeout=3
-            ).close()
+            pymysql.connect(**_parse_database_url(TEST_MYSQL_URL), connect_timeout=3).close()
         except Exception as exc:  # noqa: BLE001
             pytest.skip(f"MySQL/MariaDB not reachable: {exc}")
     path = tempfile.mktemp(suffix=".db") if kind == "sqlite" else None
@@ -270,9 +264,7 @@ def test_verify_detects_corruption_in_sqlite(sqlite_target, dedup, capsys):
     with contextlib.closing(sqlite3.connect(sqlite_target.path)) as c:
         c.execute(f"UPDATE {table} SET data = ?", (b"corrupt",))
         c.commit()
-    code, out, _ = run(
-        capsys, "verify", *sqlite_target.args, *(["--dedup"] if dedup else [])
-    )
+    code, out, _ = run(capsys, "verify", *sqlite_target.args, *(["--dedup"] if dedup else []))
     assert code == 1
     assert "FAILED" in out
     assert any(i in out for i in ids)
@@ -328,9 +320,7 @@ def test_verify_with_bucket_detects_a_corrupted_object(target, s3_bucket, capsys
     s3 = boto3.client("s3", region_name="us-east-1")
     key = s3.list_objects_v2(Bucket=s3_bucket)["Contents"][0]["Key"]
     size = s3.head_object(Bucket=s3_bucket, Key=key)["ContentLength"]
-    s3.put_object(
-        Bucket=s3_bucket, Key=key, Body=b"X" * size
-    )  # same length, wrong bytes
+    s3.put_object(Bucket=s3_bucket, Key=key, Body=b"X" * size)  # same length, wrong bytes
 
     code, out, _ = run(
         capsys, "verify", *target.args, "--bucket", s3_bucket, "--region", "us-east-1"
@@ -344,9 +334,7 @@ def test_tier_bulk_filters_and_dry_run(target, s3_bucket, capsys):
     ids = target.seed(False, colors=((1, 1, 1), (50, 60, 70), (90, 10, 10)))
     target.backdate(ids[0], 10)
 
-    code, out, _ = run(
-        capsys, *_tier_args(target, s3_bucket, "--older-than", "5", "--dry-run")
-    )
+    code, out, _ = run(capsys, *_tier_args(target, s3_bucket, "--older-than", "5", "--dry-run"))
     assert code == 0
     assert "Would tier 1 image(s):" in out and ids[0] in out and ids[1] not in out
 
@@ -354,9 +342,7 @@ def test_tier_bulk_filters_and_dry_run(target, s3_bucket, capsys):
     assert code == 0
     assert "Tiered: 1, already tiered (skipped): 0, failed: 0" in out
 
-    code, out, _ = run(
-        capsys, *_tier_args(target, s3_bucket, "--all")
-    )  # the remaining two
+    code, out, _ = run(capsys, *_tier_args(target, s3_bucket, "--all"))  # the remaining two
     assert code == 0
     assert "Tiered: 2, already tiered (skipped): 0, failed: 0" in out
 
@@ -381,17 +367,13 @@ def test_migrate_to_dedup_copies_and_is_rerunnable(target, capsys):
     code, out, _ = run(capsys, "info", *target.args)
     assert "zerobucket_images: 3 image(s)" in out  # classic table untouched
 
-    code, out, _ = run(
-        capsys, "migrate", "--to-dedup", *target.args
-    )  # re-run: nothing new
+    code, out, _ = run(capsys, "migrate", "--to-dedup", *target.args)  # re-run: nothing new
     assert code == 0
     assert "Migrated 0 image(s)" in out
     assert "Already migrated (skipped): 3" in out
 
 
-def test_migrate_to_dedup_refuses_tiered_rows_unless_skip_tiered(
-    target, s3_bucket, capsys
-):
+def test_migrate_to_dedup_refuses_tiered_rows_unless_skip_tiered(target, s3_bucket, capsys):
     ids = target.seed(False, colors=((1, 1, 1), (50, 60, 70)))
     assert run(capsys, *_tier_args(target, s3_bucket, ids[0]))[0] == 0
 
@@ -430,9 +412,7 @@ def test_skip_tiered_alone_is_a_usage_error(sqlite_target, capsys):
 
 
 def test_sqlite_and_database_url_together_is_a_usage_error(capsys):
-    code, _, err = run(
-        capsys, "info", "--sqlite", "x.db", "--database-url", "postgresql://u@h/d"
-    )
+    code, _, err = run(capsys, "info", "--sqlite", "x.db", "--database-url", "postgresql://u@h/d")
     assert code == 2
     assert "choose one database" in err
 
@@ -462,9 +442,7 @@ def test_sqlite_path_from_the_environment(sqlite_target, monkeypatch, capsys):
 
 def test_flags_beat_the_environment(sqlite_target, monkeypatch, capsys):
     sqlite_target.seed(False)
-    monkeypatch.setenv(
-        "ZEROBUCKET_DATABASE_URL", "postgresql://nobody:x@127.0.0.1:1/none"
-    )
+    monkeypatch.setenv("ZEROBUCKET_DATABASE_URL", "postgresql://nobody:x@127.0.0.1:1/none")
     code, out, _ = run(capsys, "info", *sqlite_target.args)
     assert code == 0
     assert "3 image(s)" in out
@@ -479,9 +457,7 @@ def test_missing_sqlite_file_is_reported_and_not_created(sqlite_target, capsys):
 
 
 def test_unreachable_postgres_is_a_connection_error(capsys):
-    code, _, err = run(
-        capsys, "info", "--database-url", "postgresql://nobody:x@127.0.0.1:1/none"
-    )
+    code, _, err = run(capsys, "info", "--database-url", "postgresql://nobody:x@127.0.0.1:1/none")
     assert code == 2
     assert "could not connect" in err
 
@@ -493,14 +469,10 @@ def test_tier_and_verify_option_validation(sqlite_target, capsys):
     code, _, err = run(capsys, *base, "--all", "--limit", "0")
     assert code == 2 and "--limit must be an integer >= 1" in err
     code, _, err = run(capsys, *base, "--all", "--aws-access-key-id", "only-one")
-    assert (
-        code == 2 and "pass both --aws-access-key-id and --aws-secret-access-key" in err
-    )
+    assert code == 2 and "pass both --aws-access-key-id and --aws-secret-access-key" in err
     code, _, err = run(capsys, "verify", *sqlite_target.args, "--sample", "0")
     assert code == 2 and "--sample must be an integer >= 1" in err
-    code, _, err = run(
-        capsys, "verify", *sqlite_target.args, "--bucket", "b", "--dedup"
-    )
+    code, _, err = run(capsys, "verify", *sqlite_target.args, "--bucket", "b", "--dedup")
     assert code == 2 and "--bucket does not apply with --dedup" in err
 
 

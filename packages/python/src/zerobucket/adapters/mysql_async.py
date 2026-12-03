@@ -313,9 +313,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
                     **kwargs,
                 )
             except Exception as exc:  # noqa: BLE001
-                raise StorageError(
-                    f"Could not connect to MySQL/MariaDB: {exc}"
-                ) from exc
+                raise StorageError(f"Could not connect to MySQL/MariaDB: {exc}") from exc
 
             if self._auto_migrate:
                 conn = None
@@ -356,9 +354,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
         to acquire a connection for the migration step while it is
         still the one initializing the pool."""
         try:
-            return await asyncio.wait_for(
-                self._pool.acquire(), timeout=self._pool_timeout
-            )
+            return await asyncio.wait_for(self._pool.acquire(), timeout=self._pool_timeout)
         except asyncio.TimeoutError as exc:
             raise StorageError(
                 f"Timed out after {self._pool_timeout}s waiting for a "
@@ -539,9 +535,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
         except Exception as exc:  # noqa: BLE001
             raise StorageError(f"Failed to store image: {exc}") from exc
 
-    async def put_many(
-        self, rows: list[dict], *, connection: object | None = None
-    ) -> list[str]:
+    async def put_many(self, rows: list[dict], *, connection: object | None = None) -> list[str]:
         if not rows:
             return []
         now = _now()
@@ -605,9 +599,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
 
     # ---- get --------------------------------------------------------------
 
-    async def _fetch_tiered_bytes(
-        self, object_storage_key: str, *, image_id: str
-    ) -> bytes:
+    async def _fetch_tiered_bytes(self, object_storage_key: str, *, image_id: str) -> bytes:
         """The row says this image lives in object storage: fetch the bytes
         (the blocking boto3 download runs in a worker thread)."""
         if self._object_storage is None:
@@ -617,9 +609,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
                 "constructed without object_storage=... -- configure it "
                 "with the same bucket/credentials used to tier this image."
             )
-        return await asyncio.to_thread(
-            self._object_storage.download, object_storage_key
-        )
+        return await asyncio.to_thread(self._object_storage.download, object_storage_key)
 
     @staticmethod
     def _record(row, data) -> StoredRecord:
@@ -634,9 +624,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
             checksum_sha256=row[7],
         )
 
-    async def get(
-        self, image_id: str, *, connection: object | None = None
-    ) -> StoredRecord | None:
+    async def get(self, image_id: str, *, connection: object | None = None) -> StoredRecord | None:
         select_sql = _DEDUP_SELECT_FULL if self._dedup else _SELECT_FULL
 
         async def work(conn):
@@ -739,9 +727,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
                 return await cur.fetchone()
 
         try:
-            info_row = await self._run(
-                info_work, connection=connection, operation="get_stream"
-            )
+            info_row = await self._run(info_work, connection=connection, operation="get_stream")
         except StorageError:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -776,9 +762,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
                         return await cur.fetchone()
 
                 try:
-                    row = await self._run(
-                        work, connection=connection, operation="get_stream"
-                    )
+                    row = await self._run(work, connection=connection, operation="get_stream")
                 except Exception as exc:  # noqa: BLE001
                     raise StorageError(f"Failed to stream image: {exc}") from exc
 
@@ -852,24 +836,16 @@ class AsyncMySQLBackend(AsyncStorageBackend):
                 if storage_backend != "mysql":
                     return False
                 key = str(image_id)
-                await asyncio.to_thread(
-                    store.upload, key, bytes(data), mime_type=mime_type
-                )
-                await cur.execute(
-                    _UPDATE_AFTER_TIERING, (store.bucket, key, _now(), image_id)
-                )
+                await asyncio.to_thread(store.upload, key, bytes(data), mime_type=mime_type)
+                await cur.execute(_UPDATE_AFTER_TIERING, (store.bucket, key, _now(), image_id))
                 return True
 
         try:
-            return await self._run(
-                work, connection=connection, operation="tier_to_object_storage"
-            )
+            return await self._run(work, connection=connection, operation="tier_to_object_storage")
         except StorageError:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to tier image to object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to tier image to object storage: {exc}") from exc
 
     # ---- delete -------------------------------------------------------------
 
@@ -911,14 +887,11 @@ class AsyncMySQLBackend(AsyncStorageBackend):
             await self._delete_tiered_object(object_storage_key)
         return True
 
-    async def _delete_dedup(
-        self, image_id: str, *, connection: object | None = None
-    ) -> bool:
+    async def _delete_dedup(self, image_id: str, *, connection: object | None = None) -> bool:
         async def work(conn):
             async with conn.cursor() as cur:
                 await cur.execute(
-                    "SELECT checksum_sha256 FROM zerobucket_image_refs "
-                    "WHERE id = %s FOR UPDATE;",
+                    "SELECT checksum_sha256 FROM zerobucket_image_refs WHERE id = %s FOR UPDATE;",
                     (image_id,),
                 )
                 row = await cur.fetchone()
@@ -927,14 +900,11 @@ class AsyncMySQLBackend(AsyncStorageBackend):
                 checksum = row[0]
                 # Lock the blob row too, then drop the ref and decrement.
                 await cur.execute(
-                    "SELECT ref_count FROM zerobucket_blobs "
-                    "WHERE checksum_sha256 = %s FOR UPDATE;",
+                    "SELECT ref_count FROM zerobucket_blobs WHERE checksum_sha256 = %s FOR UPDATE;",
                     (checksum,),
                 )
                 blob = await cur.fetchone()
-                await cur.execute(
-                    "DELETE FROM zerobucket_image_refs WHERE id = %s;", (image_id,)
-                )
+                await cur.execute("DELETE FROM zerobucket_image_refs WHERE id = %s;", (image_id,))
                 if blob is not None:
                     await cur.execute(
                         "UPDATE zerobucket_blobs SET ref_count = ref_count - 1 "

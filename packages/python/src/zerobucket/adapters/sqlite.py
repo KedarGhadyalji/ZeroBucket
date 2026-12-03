@@ -273,9 +273,7 @@ WHERE r.id = ?;
 
 _DEDUP_EXISTS = "SELECT 1 FROM zerobucket_image_refs WHERE id = ?;"
 
-_DEDUP_DELETE_REF = (
-    "DELETE FROM zerobucket_image_refs WHERE id = ? RETURNING checksum_sha256;"
-)
+_DEDUP_DELETE_REF = "DELETE FROM zerobucket_image_refs WHERE id = ? RETURNING checksum_sha256;"
 
 _DEDUP_DECREMENT_BLOB = """
 UPDATE zerobucket_blobs SET ref_count = ref_count - ?
@@ -499,9 +497,7 @@ class SQLiteBackend(StorageBackend):
         except Exception:  # noqa: BLE001
             pass  # never let a metrics callback break a real operation
 
-    def _with_retry(
-        self, attempt_fn, *, operation: str, start_time: float | None = None
-    ):
+    def _with_retry(self, attempt_fn, *, operation: str, start_time: float | None = None):
         """Runs `attempt_fn()` (one complete attempt, which opens and cleans up its
         own connection), retrying lock contention (see `_is_retryable`) up to
         max_retries times with exponential backoff plus jitter. Emits exactly one
@@ -820,9 +816,7 @@ class SQLiteBackend(StorageBackend):
             return []
         placeholders = ",".join("?" * len(image_ids))
         if self._dedup:
-            sql = _DEDUP_SELECT_FULL.replace(
-                "WHERE r.id = ?", f"WHERE r.id IN ({placeholders})"
-            )
+            sql = _DEDUP_SELECT_FULL.replace("WHERE r.id = ?", f"WHERE r.id IN ({placeholders})")
         else:
             sql = _SELECT_FULL.replace("WHERE id = ?", f"WHERE id IN ({placeholders})")
 
@@ -1134,15 +1128,11 @@ class SQLiteBackend(StorageBackend):
         except StorageError:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to tier image to object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to tier image to object storage: {exc}") from exc
 
     # ---- delete -------------------------------------------------------------
 
-    def delete(
-        self, image_id: str, *, connection: sqlite3.Connection | None = None
-    ) -> bool:
+    def delete(self, image_id: str, *, connection: sqlite3.Connection | None = None) -> bool:
         if self._dedup:
             return self._delete_dedup(image_id, connection=connection)
 
@@ -1170,9 +1160,7 @@ class SQLiteBackend(StorageBackend):
             self._delete_tiered_object(object_storage_key)
         return True
 
-    def _delete_dedup(
-        self, image_id: str, *, connection: sqlite3.Connection | None
-    ) -> bool:
+    def _delete_dedup(self, image_id: str, *, connection: sqlite3.Connection | None) -> bool:
         def work(conn):
             cur = conn.execute(_DEDUP_DELETE_REF, (image_id,))
             row = cur.fetchone()
@@ -1274,9 +1262,7 @@ class SQLiteBackend(StorageBackend):
 
     # ---- exists -------------------------------------------------------------
 
-    def exists(
-        self, image_id: str, *, connection: sqlite3.Connection | None = None
-    ) -> bool:
+    def exists(self, image_id: str, *, connection: sqlite3.Connection | None = None) -> bool:
         exists_sql = _DEDUP_EXISTS if self._dedup else _EXISTS
 
         def work(conn):
@@ -1319,8 +1305,7 @@ class SQLiteBackend(StorageBackend):
             created = "r.created_at" if dedup else "created_at"
             mime = "b.mime_type" if dedup else "mime_type"
             count, total_bytes, oldest, newest = conn.execute(
-                f"SELECT count(*), coalesce(sum({size}), 0), min({created}), "
-                f"max({created}) {frm};"
+                f"SELECT count(*), coalesce(sum({size}), 0), min({created}), max({created}) {frm};"
             ).fetchone()
             by_format = tuple(
                 FormatStat(m, int(n), int(b))
@@ -1412,11 +1397,7 @@ class SQLiteBackend(StorageBackend):
             else "FROM zerobucket_images"
         )
         tier = "0" if dedup else "(storage_backend = 'object_storage')"
-        order = (
-            "ORDER BY random()"
-            if sample is not None
-            else f"ORDER BY {created}, {id_col}"
-        )
+        order = "ORDER BY random()" if sample is not None else f"ORDER BY {created}, {id_col}"
         cap = sample if sample is not None else limit
         sql = f"SELECT {id_col}, {tier} {frm}"
         if where:
@@ -1461,23 +1442,19 @@ class SQLiteBackend(StorageBackend):
             # exactly what gets copied.
             conn.execute("BEGIN IMMEDIATE;")
             exists = conn.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-                "AND name = 'zerobucket_images';"
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'zerobucket_images';"
             ).fetchone()
             if exists is None:
                 raise StorageError(
                     "No classic zerobucket_images table found in this database -- "
                     "nothing to migrate."
                 )
-            columns = {
-                row[1] for row in conn.execute("PRAGMA table_info(zerobucket_images);")
-            }
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(zerobucket_images);")}
             tiered = 0
             only_local = ""
             if "storage_backend" in columns:
                 tiered = conn.execute(
-                    "SELECT count(*) FROM zerobucket_images "
-                    "WHERE storage_backend <> 'sqlite';"
+                    "SELECT count(*) FROM zerobucket_images WHERE storage_backend <> 'sqlite';"
                 ).fetchone()[0]
                 only_local = " AND storage_backend = 'sqlite'"
 

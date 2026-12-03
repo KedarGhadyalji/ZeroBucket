@@ -179,9 +179,7 @@ async def test_failed_attempts_do_not_leak_pool_connections(make_backend):
     assert await backend.exists(NIL) is False  # a leaked slot would time out here
 
 
-async def test_retry_reruns_whole_batch_without_duplicating_rows(
-    make_backend, jpeg_bytes
-):
+async def test_retry_reruns_whole_batch_without_duplicating_rows(make_backend, jpeg_bytes):
     """A put_many() that fails AFTER inserting its rows must roll them
     back before the retry, so the batch lands exactly once."""
     backend = make_backend()
@@ -254,9 +252,7 @@ async def test_retry_recovers_from_a_real_deadlock(make_backend, jpeg_bytes):
         backend._run(work_a, operation="deadlock_a"),  # noqa: SLF001
         backend._run(work_b, operation="deadlock_b"),  # noqa: SLF001
     )
-    assert (
-        attempts["a"] + attempts["b"] >= 3
-    ), "one side should have been the deadlock victim"
+    assert attempts["a"] + attempts["b"] >= 3, "one side should have been the deadlock victim"
     assert len(events) == 2
     assert all(e.success for e in events)
     assert max(e.retry_count for e in events) >= 1
@@ -289,9 +285,7 @@ async def test_on_operation_receives_success_events(_db_available, jpeg_bytes):
 
 
 async def test_async_client_passes_retry_settings_to_backend(_db_available):
-    zb = AsyncZeroBucket(
-        database_url=TEST_DATABASE_URL, max_retries=7, retry_base_delay=0.5
-    )
+    zb = AsyncZeroBucket(database_url=TEST_DATABASE_URL, max_retries=7, retry_base_delay=0.5)
     try:
         assert zb._backend._max_retries == 7  # noqa: SLF001
         assert zb._backend._retry_base_delay == 0.5  # noqa: SLF001
@@ -313,17 +307,13 @@ async def test_on_operation_receives_failure_events(make_backend):
     assert put_events[0].retry_count == 0
 
 
-async def test_on_operation_exception_does_not_break_real_operation(
-    _db_available, jpeg_bytes
-):
+async def test_on_operation_exception_does_not_break_real_operation(_db_available, jpeg_bytes):
     def bad_callback(event):
         raise RuntimeError("boom")
 
     zb = AsyncZeroBucket(database_url=TEST_DATABASE_URL, on_operation=bad_callback)
     try:
-        image_id = await zb.put(
-            jpeg_bytes
-        )  # must not raise despite the callback failing
+        image_id = await zb.put(jpeg_bytes)  # must not raise despite the callback failing
         assert await zb.exists(image_id) is True
     finally:
         await zb.close()

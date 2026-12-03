@@ -23,9 +23,7 @@ def attachment_storage():
 
     from django.core.files.storage import FileSystemStorage
 
-    return FileSystemStorage(
-        location=tempfile.gettempdir() + "/zerobucket-django-test-attachments"
-    )
+    return FileSystemStorage(location=tempfile.gettempdir() + "/zerobucket-django-test-attachments")
 
 
 class Album(models.Model):
@@ -35,12 +33,8 @@ class Album(models.Model):
     product = models.ForeignKey(
         Product, null=True, blank=True, on_delete=models.CASCADE, related_name="albums"
     )
-    cover = models.ImageField(
-        storage=ZeroBucketStorage, upload_to="ignored", blank=True
-    )
-    banner = models.ImageField(
-        storage=ZeroBucketStorage, upload_to="ignored", blank=True
-    )
+    cover = models.ImageField(storage=ZeroBucketStorage, upload_to="ignored", blank=True)
+    banner = models.ImageField(storage=ZeroBucketStorage, upload_to="ignored", blank=True)
     attachment = models.FileField(storage=attachment_storage, upload_to="a", blank=True)
 
     class Meta:

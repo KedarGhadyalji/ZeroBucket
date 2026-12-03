@@ -9,9 +9,7 @@ from django.db import models
 from .storage import ZeroBucketStorage
 
 
-def zerobucket_file_fields(
-    model: type[models.Model], names=None
-) -> list[models.FileField]:
+def zerobucket_file_fields(model: type[models.Model], names=None) -> list[models.FileField]:
     """The FileFields (ImageField included) of `model` whose storage is a ZeroBucketStorage.
 
     `names=None` finds all of them. With `names`, each must exist on the model and use a
@@ -22,8 +20,7 @@ def zerobucket_file_fields(
         return [
             f
             for f in model._meta.get_fields()
-            if isinstance(f, models.FileField)
-            and isinstance(f.storage, ZeroBucketStorage)
+            if isinstance(f, models.FileField) and isinstance(f.storage, ZeroBucketStorage)
         ]
     found = []
     for name in names:

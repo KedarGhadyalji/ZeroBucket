@@ -70,9 +70,7 @@ def make_zb(request, tmp_path):
         "00000000-0000-4000-8000-000000000000",
         "123e4567-e89b-12d3-a456-426614174000",
         "123E4567-E89B-12D3-A456-426614174000",  # upper case: PostgreSQL's uuid is case-insensitive
-        uuid.UUID(
-            "123e4567-e89b-12d3-a456-426614174000"
-        ),  # objects are valid by construction
+        uuid.UUID("123e4567-e89b-12d3-a456-426614174000"),  # objects are valid by construction
     ],
 )
 def test_is_valid_id_accepts_uuids(good):
@@ -149,9 +147,7 @@ def test_every_operation_treats_a_malformed_id_as_not_found(make_zb):
         (bad, False, "not found") for bad in MALFORMED
     ]
     gone = zb.delete_many(MALFORMED)
-    assert [(r.image_id, r.deleted) for r in gone] == [
-        (bad, False) for bad in MALFORMED
-    ]
+    assert [(r.image_id, r.deleted) for r in gone] == [(bad, False) for bad in MALFORMED]
 
 
 def test_one_malformed_id_does_not_fail_a_whole_batch(make_zb, jpeg_bytes):
@@ -279,8 +275,6 @@ async def test_async_postgres_client_treats_malformed_ids_as_not_found(jpeg_byte
         finally:
             await zb.delete(good)
         gone = await zb.delete_many(MALFORMED)
-        assert [(r.image_id, r.deleted) for r in gone] == [
-            (b, False) for b in MALFORMED
-        ]
+        assert [(r.image_id, r.deleted) for r in gone] == [(b, False) for b in MALFORMED]
     finally:
         await zb.close()

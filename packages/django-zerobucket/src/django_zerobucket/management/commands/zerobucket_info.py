@@ -22,7 +22,5 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options) -> None:
         cmd_info(
-            argparse.Namespace(
-                database_url=getattr(settings, "ZEROBUCKET_DATABASE_URL", None)
-            )
+            argparse.Namespace(database_url=getattr(settings, "ZEROBUCKET_DATABASE_URL", None))
         )

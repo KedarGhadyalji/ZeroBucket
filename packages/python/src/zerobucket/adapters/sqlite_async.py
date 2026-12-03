@@ -86,8 +86,7 @@ WHERE id = ?;
 """
 
 _SELECT_STREAM_INFO = (
-    "SELECT size_bytes, storage_backend, object_storage_key "
-    "FROM zerobucket_images WHERE id = ?;"
+    "SELECT size_bytes, storage_backend, object_storage_key FROM zerobucket_images WHERE id = ?;"
 )
 
 _SELECT_CHUNK = "SELECT substr(data, ?, ?) FROM zerobucket_images WHERE id = ?;"
@@ -224,9 +223,7 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
                     await conn.execute("PRAGMA journal_mode=WAL;")
                     if self._auto_migrate:
                         # Idempotent, so safe to re-run after a retry.
-                        await conn.executescript(
-                            _DEDUP_SCHEMA if self._dedup else _SCHEMA
-                        )
+                        await conn.executescript(_DEDUP_SCHEMA if self._dedup else _SCHEMA)
                     await conn.commit()
 
             try:
@@ -262,9 +259,7 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
                 isolation_level=None,
             )
         else:
-            conn = await self._aiosqlite.connect(
-                self._database_path, timeout=_BUSY_TIMEOUT_SECONDS
-            )
+            conn = await self._aiosqlite.connect(self._database_path, timeout=_BUSY_TIMEOUT_SECONDS)
         await conn.execute(f"PRAGMA busy_timeout = {_BUSY_TIMEOUT_MS};")
         return conn
 
@@ -290,9 +285,7 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
         except Exception:  # noqa: BLE001
             pass  # never let a metrics callback break a real operation
 
-    async def _with_retry(
-        self, attempt_fn, *, operation: str, start_time: float | None = None
-    ):
+    async def _with_retry(self, attempt_fn, *, operation: str, start_time: float | None = None):
         """Runs `attempt_fn()` (one complete attempt, including opening
         its own connection), retrying lock contention (see
         `sqlite._is_retryable`) up to max_retries times with exponential
@@ -366,9 +359,7 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
             finally:
                 await conn.close()
 
-        return await self._with_retry(
-            attempt_fn, operation=operation, start_time=start_time
-        )
+        return await self._with_retry(attempt_fn, operation=operation, start_time=start_time)
 
     # ---- put ------------------------------------------------------------
 
@@ -429,9 +420,7 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
         except Exception as exc:  # noqa: BLE001
             raise StorageError(f"Failed to store image: {exc}") from exc
 
-    async def put_many(
-        self, rows: list[dict], *, connection: object | None = None
-    ) -> list[str]:
+    async def put_many(self, rows: list[dict], *, connection: object | None = None) -> list[str]:
         if not rows:
             return []
         now = _now_iso()
@@ -499,9 +488,7 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
 
     # ---- get --------------------------------------------------------------
 
-    async def _fetch_tiered_bytes(
-        self, object_storage_key: str, *, image_id: str
-    ) -> bytes:
+    async def _fetch_tiered_bytes(self, object_storage_key: str, *, image_id: str) -> bytes:
         """The row says this image lives in object storage: fetch the bytes
         (the blocking boto3 download runs in a worker thread)."""
         if self._object_storage is None:
@@ -511,13 +498,9 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
                 "without object_storage=... -- configure it with the same "
                 "bucket/credentials used to tier this image."
             )
-        return await asyncio.to_thread(
-            self._object_storage.download, object_storage_key
-        )
+        return await asyncio.to_thread(self._object_storage.download, object_storage_key)
 
-    async def get(
-        self, image_id: str, *, connection: object | None = None
-    ) -> StoredRecord | None:
+    async def get(self, image_id: str, *, connection: object | None = None) -> StoredRecord | None:
         select_sql = _DEDUP_SELECT_FULL if self._dedup else _SELECT_FULL
 
         async def work(conn):
@@ -645,9 +628,7 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
             return await cur.fetchone()
 
         try:
-            info_row = await self._run(
-                info_work, connection=connection, operation="get_stream"
-            )
+            info_row = await self._run(info_work, connection=connection, operation="get_stream")
         except StorageError:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -677,15 +658,11 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
                 length = min(chunk_size, remaining)
 
                 async def work(conn, offset=offset, length=length):
-                    cur = await conn.execute(
-                        select_chunk_sql, (offset, length, image_id)
-                    )
+                    cur = await conn.execute(select_chunk_sql, (offset, length, image_id))
                     return await cur.fetchone()
 
                 try:
-                    row = await self._run(
-                        work, connection=connection, operation="get_stream"
-                    )
+                    row = await self._run(work, connection=connection, operation="get_stream")
                 except Exception as exc:  # noqa: BLE001
                     raise StorageError(f"Failed to stream image: {exc}") from exc
 
@@ -769,12 +746,8 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
                     await conn.execute("ROLLBACK;")
                     return False
                 key = str(image_id)
-                await asyncio.to_thread(
-                    store.upload, key, bytes(data), mime_type=mime_type
-                )
-                await conn.execute(
-                    _UPDATE_AFTER_TIERING, (store.bucket, key, _now_iso(), image_id)
-                )
+                await asyncio.to_thread(store.upload, key, bytes(data), mime_type=mime_type)
+                await conn.execute(_UPDATE_AFTER_TIERING, (store.bucket, key, _now_iso(), image_id))
                 await conn.execute("COMMIT;")
                 return True
             except Exception:
@@ -791,9 +764,7 @@ class AsyncSQLiteBackend(AsyncStorageBackend):
         except StorageError:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to tier image to object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to tier image to object storage: {exc}") from exc
 
     # ---- delete -------------------------------------------------------------
 

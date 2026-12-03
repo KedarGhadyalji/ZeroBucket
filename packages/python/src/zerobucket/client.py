@@ -423,17 +423,13 @@ class ZeroBucket:
             try:
                 ids = self._backend.put_many(prepared_rows, connection=connection)
                 for idx, image_id in zip(prepared_indices, ids, strict=True):
-                    results[idx] = BatchPutResult(
-                        index=idx, image_id=image_id, error=None
-                    )
+                    results[idx] = BatchPutResult(index=idx, image_id=image_id, error=None)
             except Exception as exc:  # noqa: BLE001
                 # The whole DB batch failed (e.g. connection error) --
                 # every successfully-validated item in this batch failed
                 # too, since they shared one executemany() call.
                 for idx in prepared_indices:
-                    results[idx] = BatchPutResult(
-                        index=idx, image_id=None, error=str(exc)
-                    )
+                    results[idx] = BatchPutResult(index=idx, image_id=None, error=str(exc))
 
         return results  # type: ignore[return-value]
 
@@ -504,16 +500,12 @@ class ZeroBucket:
             for i, image_id in enumerate(image_ids):
                 if not is_valid_id(image_id):
                     # Same as a missing id; the hook never sees it.
-                    results[i] = BatchGetResult(
-                        image_id=image_id, image=None, error="not found"
-                    )
+                    results[i] = BatchGetResult(image_id=image_id, image=None, error="not found")
                     continue
                 try:
                     allowed = self._before_get(image_id, context)
                 except Exception as exc:  # noqa: BLE001
-                    results[i] = BatchGetResult(
-                        image_id=image_id, image=None, error=str(exc)
-                    )
+                    results[i] = BatchGetResult(image_id=image_id, image=None, error=str(exc))
                     continue
                 if not allowed:
                     results[i] = BatchGetResult(
@@ -532,9 +524,7 @@ class ZeroBucket:
                 image_id = image_ids[i]
                 record = records_by_id.get(image_id)
                 if record is None:
-                    results[i] = BatchGetResult(
-                        image_id=image_id, image=None, error="not found"
-                    )
+                    results[i] = BatchGetResult(image_id=image_id, image=None, error="not found")
                 else:
                     results[i] = BatchGetResult(
                         image_id=image_id,
@@ -598,9 +588,7 @@ class ZeroBucket:
             metadata lookup used to check existence/size, if denied.
         """
         self._check_before_get(image_id, context)
-        stream = self._backend.get_stream(
-            image_id, chunk_size=chunk_size, connection=connection
-        )
+        stream = self._backend.get_stream(image_id, chunk_size=chunk_size, connection=connection)
         if stream is None:
             raise ImageNotFoundError(image_id)
         return stream
@@ -698,15 +686,11 @@ class ZeroBucket:
             return []
         deleted_ids = set(self._backend.delete_many(image_ids, connection=connection))
         return [
-            BatchDeleteResult(
-                image_id=image_id, deleted=image_id in deleted_ids, error=None
-            )
+            BatchDeleteResult(image_id=image_id, deleted=image_id in deleted_ids, error=None)
             for image_id in image_ids
         ]
 
-    def tier_to_object_storage(
-        self, image_id: str, *, connection: object | None = None
-    ) -> bool:
+    def tier_to_object_storage(self, image_id: str, *, connection: object | None = None) -> bool:
         """Move an image's bytes out of Postgres and into object storage
         (see the constructor's object_storage= parameter). Returns True
         if it was actually tiered by this call, False if it was already
@@ -901,9 +885,7 @@ def _read_image_input(
         if len(data) > max_bytes:
             raise ImageTooLargeError(len(data), max_bytes)
         raw_name = getattr(image, "filename", None) or getattr(image, "name", None)
-        resolved_filename = filename or (
-            os.path.basename(raw_name) if raw_name else None
-        )
+        resolved_filename = filename or (os.path.basename(raw_name) if raw_name else None)
         return data, resolved_filename
     raise TypeError(
         f"Unsupported image input type: {type(image)!r}. "

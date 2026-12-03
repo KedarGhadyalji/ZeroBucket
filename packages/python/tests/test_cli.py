@@ -235,9 +235,7 @@ def test_tier_single_id(images, s3_bucket, capsys):
         assert cur.fetchone()[0] == "object_storage"
 
 
-def test_tier_single_id_already_tiered_is_reported_as_skipped(
-    images, s3_bucket, capsys
-):
+def test_tier_single_id_already_tiered_is_reported_as_skipped(images, s3_bucket, capsys):
     from tests.conftest import TEST_DATABASE_URL
 
     image_id = images.put(_jpeg_bytes())
@@ -307,9 +305,7 @@ def test_tier_bulk_all_only_selects_untiered_images(images, s3_bucket, capsys):
     assert "Tiered: 1, already tiered (skipped): 0, failed: 0" in out
 
     with psycopg.connect(TEST_DATABASE_URL) as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT id, storage_backend FROM zerobucket_images ORDER BY created_at;"
-        )
+        cur.execute("SELECT id, storage_backend FROM zerobucket_images ORDER BY created_at;")
         rows = {str(row[0]): row[1] for row in cur.fetchall()}
     assert rows[already_tiered_id] == "object_storage"
     assert rows[untiered_id] == "object_storage"
@@ -322,17 +318,14 @@ def test_tier_bulk_min_size_filter(images, s3_bucket, capsys):
     big_id = images.put(_jpeg_bytes(color=(9, 9, 9)))
 
     with psycopg.connect(TEST_DATABASE_URL) as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT size_bytes FROM zerobucket_images WHERE id = %s;", (small_id,)
-        )
+        cur.execute("SELECT size_bytes FROM zerobucket_images WHERE id = %s;", (small_id,))
         small_size = cur.fetchone()[0]
         # Force a real, unambiguous size difference rather than relying
         # on JPEG compression happening to produce one -- this test is
         # about the >= comparison working correctly, not about how JPEG
         # compresses solid colors.
         cur.execute(
-            "UPDATE zerobucket_images SET size_bytes = size_bytes + 1000000 "
-            "WHERE id = %s;",
+            "UPDATE zerobucket_images SET size_bytes = size_bytes + 1000000 WHERE id = %s;",
             (big_id,),
         )
         conn.commit()
@@ -342,9 +335,7 @@ def test_tier_bulk_min_size_filter(images, s3_bucket, capsys):
     assert "Tiered: 1, already tiered (skipped): 0, failed: 0" in out
 
     with psycopg.connect(TEST_DATABASE_URL) as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT id, storage_backend FROM zerobucket_images ORDER BY created_at;"
-        )
+        cur.execute("SELECT id, storage_backend FROM zerobucket_images ORDER BY created_at;")
         rows = {str(row[0]): row[1] for row in cur.fetchall()}
     assert rows[small_id] == "postgres"
     assert rows[big_id] == "object_storage"
@@ -384,9 +375,7 @@ def test_tier_bulk_limit_caps_how_many_are_processed(images, s3_bucket, capsys):
     assert backends.count("postgres") == len(ids) - 1
 
 
-def test_tier_bulk_no_matches_reports_clearly_and_does_not_error(
-    images, s3_bucket, capsys
-):
+def test_tier_bulk_no_matches_reports_clearly_and_does_not_error(images, s3_bucket, capsys):
     from tests.conftest import TEST_DATABASE_URL
 
     images.put(_jpeg_bytes())  # exists, but won't match an absurd min_size
@@ -396,9 +385,7 @@ def test_tier_bulk_no_matches_reports_clearly_and_does_not_error(
     assert "No matching images to tier" in out
 
 
-def test_tier_without_boto3_installed_gives_clear_error(
-    images, s3_bucket, capsys, monkeypatch
-):
+def test_tier_without_boto3_installed_gives_clear_error(images, s3_bucket, capsys, monkeypatch):
     """Simulates boto3 not being installed by making the import fail --
     confirms the CLI surfaces ObjectStorage's own clear ImportError
     message (see object_storage.py) rather than a raw traceback."""

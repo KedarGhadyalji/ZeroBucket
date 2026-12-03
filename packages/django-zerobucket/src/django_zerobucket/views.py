@@ -68,9 +68,7 @@ def _apply_image_headers(response: StreamingHttpResponse, metadata) -> None:
     malformed header."""
     response["Content-Length"] = str(metadata.size_bytes)
     if metadata.filename:
-        response["Content-Disposition"] = content_disposition_header(
-            False, metadata.filename
-        )
+        response["Content-Disposition"] = content_disposition_header(False, metadata.filename)
 
 
 class ServeImageView(View):
@@ -158,9 +156,7 @@ class AsyncServeImageView(View):
             # ends with the request. Use the synchronous path (see the module docstring).
             return await sync_to_async(self._get_sync)(request, image_id)
 
-        client = (
-            self.storage._aclient()
-        )  # noqa: SLF001 -- same package, deliberate reuse
+        client = self.storage._aclient()  # noqa: SLF001 -- same package, deliberate reuse
         try:
             metadata = await client.metadata(image_id)
             stream = await client.get_stream(image_id)

@@ -129,9 +129,7 @@ def validate_image(
             with PILImage.open(io.BytesIO(data)) as img:
                 img.load()
         except Exception as exc:  # noqa: BLE001
-            raise CorruptedImageError(
-                f"Image data is truncated or corrupted: {exc}"
-            ) from exc
+            raise CorruptedImageError(f"Image data is truncated or corrupted: {exc}") from exc
     finally:
         PILImage.MAX_IMAGE_PIXELS = original_max_pixels
 

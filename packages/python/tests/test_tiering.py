@@ -42,9 +42,7 @@ def _jpeg_bytes(size=(300, 200), color=(40, 80, 120)) -> bytes:
 
 def test_object_storage_plus_dedup_rejected_at_construction(object_store):
     with pytest.raises(ValueError, match="dedup"):
-        ZeroBucket(
-            database_url=TEST_DATABASE_URL, object_storage=object_store, dedup=True
-        )
+        ZeroBucket(database_url=TEST_DATABASE_URL, object_storage=object_store, dedup=True)
 
 
 # ---- tier_to_object_storage(): basic behavior -----------------------------
@@ -160,9 +158,7 @@ def test_exists_true_after_tiering(tiered_images):
 # ---- delete() cleans up the object-storage copy ---------------------------
 
 
-def test_delete_removes_both_postgres_row_and_object_storage_copy(
-    tiered_images, object_store
-):
+def test_delete_removes_both_postgres_row_and_object_storage_copy(tiered_images, object_store):
     image_id = tiered_images.put(_jpeg_bytes())
     tiered_images.tier_to_object_storage(image_id)
     assert object_store.exists(str(image_id)) is True
@@ -173,9 +169,7 @@ def test_delete_removes_both_postgres_row_and_object_storage_copy(
     assert object_store.exists(str(image_id)) is False
 
 
-def test_delete_many_cleans_up_object_storage_for_tiered_items(
-    tiered_images, object_store
-):
+def test_delete_many_cleans_up_object_storage_for_tiered_items(tiered_images, object_store):
     id_a = tiered_images.put(_jpeg_bytes((50, 50)))
     id_b = tiered_images.put(_jpeg_bytes((60, 60)))
     tiered_images.tier_to_object_storage(id_a)
@@ -225,9 +219,7 @@ def test_failed_upload_leaves_row_completely_untouched(tiered_images, object_sto
 # ---- a plain (non-tiering-configured) instance hitting a tiered row ------
 
 
-def test_plain_instance_get_on_tiered_row_raises_clear_error(
-    tiered_images, images, object_store
-):
+def test_plain_instance_get_on_tiered_row_raises_clear_error(tiered_images, images, object_store):
     """A DIFFERENT ZeroBucket instance, pointed at the same database but
     constructed WITHOUT object_storage=, must fail loudly and clearly if
     it ever encounters a row that some other, object_storage-configured
@@ -239,9 +231,7 @@ def test_plain_instance_get_on_tiered_row_raises_clear_error(
         images.get(image_id)
 
 
-def test_plain_instance_get_stream_on_tiered_row_raises_clear_error(
-    tiered_images, images
-):
+def test_plain_instance_get_stream_on_tiered_row_raises_clear_error(tiered_images, images):
     image_id = tiered_images.put(_jpeg_bytes())
     tiered_images.tier_to_object_storage(image_id)
 
@@ -252,9 +242,7 @@ def test_plain_instance_get_stream_on_tiered_row_raises_clear_error(
 # ---- delete(connection=...) must not destroy the object before commit ----
 
 
-def test_delete_with_connection_keeps_object_until_caller_commits(
-    tiered_images, object_store
-):
+def test_delete_with_connection_keeps_object_until_caller_commits(tiered_images, object_store):
     """REGRESSION (data loss): delete(connection=...) used to remove the
     object-storage copy immediately, before the caller's transaction
     committed. A rollback restored the row but its object was gone, so
@@ -292,9 +280,7 @@ def test_delete_many_with_connection_keeps_objects_until_caller_commits(
     app_conn.autocommit = False
     try:
         results = tiered_images.delete_many(ids, connection=app_conn)
-        assert sorted(str(r.image_id) for r in results if r.deleted) == sorted(
-            str(i) for i in ids
-        )
+        assert sorted(str(r.image_id) for r in results if r.deleted) == sorted(str(i) for i in ids)
         app_conn.rollback()
     finally:
         app_conn.close()

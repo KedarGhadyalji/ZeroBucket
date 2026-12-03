@@ -110,9 +110,7 @@ def test_older_than_days_uses_utc_whatever_the_session_time_zone(session_zone, d
             (older, _utc_ago(hours=25)),
             (ancient, _utc_ago(days=40)),
         ):
-            cur.execute(
-                f"UPDATE {table} SET created_at = %s WHERE id = %s", (when, image_id)
-            )
+            cur.execute(f"UPDATE {table} SET created_at = %s WHERE id = %s", (when, image_id))
         conn.commit()
         conn.close()
 

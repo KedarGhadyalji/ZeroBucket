@@ -53,9 +53,7 @@ def _uid(model: type[models.Model], kind: str) -> str:
     return f"django_zerobucket.cleanup.{model._meta.label_lower}.{kind}"
 
 
-def _delete_now(
-    model, field, name: str, using: str | None, check_references: bool
-) -> None:
+def _delete_now(model, field, name: str, using: str | None, check_references: bool) -> None:
     """Runs after commit. Never raises."""
     try:
         if check_references and (
@@ -72,9 +70,7 @@ def _delete_now(
         )
 
 
-def _schedule(
-    model, field, name: str, using: str | None, check_references: bool
-) -> None:
+def _schedule(model, field, name: str, using: str | None, check_references: bool) -> None:
     transaction.on_commit(
         partial(_delete_now, model, field, name, using, check_references), using=using
     )
@@ -119,18 +115,14 @@ def connect_cleanup(
 
     if replace:
 
-        def on_pre_save(
-            sender, instance, raw=False, using=None, update_fields=None, **kwargs
-        ):
+        def on_pre_save(sender, instance, raw=False, using=None, update_fields=None, **kwargs):
             instance.__dict__.pop(_OLD_ATTR, None)
             if raw or instance._state.adding or instance.pk is None:
                 return
             watched = [
                 f
                 for f in managed
-                if update_fields is None
-                or f.name in update_fields
-                or f.attname in update_fields
+                if update_fields is None or f.name in update_fields or f.attname in update_fields
             ]
             if not watched:
                 return

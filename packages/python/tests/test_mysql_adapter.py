@@ -37,9 +37,7 @@ def _mysql_available():
         backend = MySQLBackend(TEST_MYSQL_URL)
         backend.close()
     except Exception as exc:  # noqa: BLE001
-        pytest.skip(
-            f"No reachable test MySQL/MariaDB database ({TEST_MYSQL_URL}): {exc}"
-        )
+        pytest.skip(f"No reachable test MySQL/MariaDB database ({TEST_MYSQL_URL}): {exc}")
 
 
 @pytest.fixture
@@ -380,27 +378,20 @@ def tiered_images(tiered_backend):
     zb.close()
 
 
-def test_tier_moves_bytes_out_of_mysql(
-    tiered_images, tiered_backend, object_store, jpeg_bytes
-):
+def test_tier_moves_bytes_out_of_mysql(tiered_images, tiered_backend, object_store, jpeg_bytes):
     image_id = tiered_images.put(jpeg_bytes)
     assert tiered_backend.tier_to_object_storage(image_id) is True
     assert object_store.download(image_id) == jpeg_bytes
 
 
-def test_tier_is_idempotent_no_op_on_second_call(
-    tiered_images, tiered_backend, jpeg_bytes
-):
+def test_tier_is_idempotent_no_op_on_second_call(tiered_images, tiered_backend, jpeg_bytes):
     image_id = tiered_images.put(jpeg_bytes)
     assert tiered_backend.tier_to_object_storage(image_id) is True
     assert tiered_backend.tier_to_object_storage(image_id) is False
 
 
 def test_tier_not_found_returns_none(tiered_backend):
-    assert (
-        tiered_backend.tier_to_object_storage("00000000-0000-0000-0000-000000000000")
-        is None
-    )
+    assert tiered_backend.tier_to_object_storage("00000000-0000-0000-0000-000000000000") is None
 
 
 def test_tier_without_object_storage_configured_raises(mysql_images, jpeg_bytes):
@@ -415,9 +406,7 @@ def test_get_works_identically_after_tiering(tiered_images, tiered_backend, jpeg
     assert tiered_images.get(image_id).data == jpeg_bytes
 
 
-def test_get_stream_delegates_to_object_storage_after_tiering(
-    tiered_images, tiered_backend
-):
+def test_get_stream_delegates_to_object_storage_after_tiering(tiered_images, tiered_backend):
     data = _bigger_jpeg_bytes()
     image_id = tiered_images.put(data)
     tiered_backend.tier_to_object_storage(image_id)
@@ -632,8 +621,7 @@ def test_dedup_schema_created(dedup_backend):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT TABLE_NAME FROM information_schema.TABLES "
-                "WHERE TABLE_SCHEMA = DATABASE();"
+                "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE();"
             )
             tables = {row[0] for row in cur.fetchall()}
     finally:
@@ -660,9 +648,7 @@ def test_dedup_get_both_refs_return_correct_bytes(dedup_images, jpeg_bytes):
     assert dedup_images.get(id_b).data == jpeg_bytes
 
 
-def test_dedup_different_content_gets_different_blobs(
-    dedup_images, jpeg_bytes, png_bytes
-):
+def test_dedup_different_content_gets_different_blobs(dedup_images, jpeg_bytes, png_bytes):
     dedup_images.put(jpeg_bytes)
     dedup_images.put(png_bytes)
     blob_count = _mysql_scalar("SELECT COUNT(*) FROM zerobucket_blobs;")
@@ -690,9 +676,7 @@ def test_dedup_delete_missing_id_returns_false(dedup_images):
     assert dedup_images.delete("00000000-0000-0000-0000-000000000000") is False
 
 
-def test_dedup_put_many_repeated_content_accumulates_ref_count(
-    dedup_images, jpeg_bytes
-):
+def test_dedup_put_many_repeated_content_accumulates_ref_count(dedup_images, jpeg_bytes):
     """Verifies the within-one-batch ref_count accumulation directly --
     not just that put_many() succeeds, but that the resulting
     ref_count is exactly 3, not 1, matching the same guarantee the
@@ -707,15 +691,11 @@ def test_dedup_put_many_repeated_content_accumulates_ref_count(
     assert ref_count == 3
 
 
-def test_dedup_delete_many_decrements_correctly_for_shared_checksum(
-    dedup_images, jpeg_bytes
-):
+def test_dedup_delete_many_decrements_correctly_for_shared_checksum(dedup_images, jpeg_bytes):
     """Confirms delete_many()'s Counter-based decrement handles multiple
     ids sharing one checksum within a single call correctly, not just
     one-at-a-time delete()."""
-    ids = [
-        r.image_id for r in dedup_images.put_many([jpeg_bytes, jpeg_bytes, jpeg_bytes])
-    ]
+    ids = [r.image_id for r in dedup_images.put_many([jpeg_bytes, jpeg_bytes, jpeg_bytes])]
 
     results = dedup_images.delete_many(ids[:2])  # delete 2 of 3 refs
     assert all(r.deleted for r in results)
@@ -857,9 +837,7 @@ def _server_connection_count() -> int:
     return int(_mysql_row("SHOW GLOBAL STATUS LIKE 'Connections';")[1])
 
 
-def test_pool_reuses_connections_instead_of_opening_one_per_operation(
-    _mysql_available, jpeg_bytes
-):
+def test_pool_reuses_connections_instead_of_opening_one_per_operation(_mysql_available, jpeg_bytes):
     """The whole point of pooling, verified against the server's own
     counter: 40 operations through a pool of at most 2 must open
     nowhere near 40 connections (the pre-pooling behavior)."""
@@ -885,9 +863,7 @@ def test_pool_exhaustion_times_out_with_clear_error(_mysql_available):
     pool_timeout seconds, not hang forever and not fail instantly."""
     import time
 
-    backend = MySQLBackend(
-        TEST_MYSQL_URL, pool_min_size=1, pool_max_size=2, pool_timeout=0.6
-    )
+    backend = MySQLBackend(TEST_MYSQL_URL, pool_min_size=1, pool_max_size=2, pool_timeout=0.6)
     held = [backend._connect(), backend._connect()]  # noqa: SLF001
     try:
         start = time.monotonic()
@@ -908,9 +884,7 @@ def test_pool_waiter_is_served_when_a_connection_is_released(_mysql_available):
     import threading
     import time
 
-    backend = MySQLBackend(
-        TEST_MYSQL_URL, pool_min_size=1, pool_max_size=1, pool_timeout=5
-    )
+    backend = MySQLBackend(TEST_MYSQL_URL, pool_min_size=1, pool_max_size=1, pool_timeout=5)
     first = backend._connect()  # noqa: SLF001
     threading.Timer(0.3, first.close).start()
     try:
@@ -928,9 +902,7 @@ def test_pool_handles_more_threads_than_pool_slots(mysql_backend, jpeg_bytes):
     excess callers wait their turn rather than erroring."""
     import threading
 
-    backend = MySQLBackend(
-        TEST_MYSQL_URL, pool_min_size=1, pool_max_size=3, pool_timeout=20
-    )
+    backend = MySQLBackend(TEST_MYSQL_URL, pool_min_size=1, pool_max_size=3, pool_timeout=20)
     errors: list[Exception] = []
     ids: list[str] = []
 
@@ -991,9 +963,7 @@ def test_failed_operation_does_not_poison_the_pool(_mysql_available, jpeg_bytes)
         backend.close()
 
 
-def test_never_replays_a_statement_after_an_operational_error(
-    mysql_backend, jpeg_bytes
-):
+def test_never_replays_a_statement_after_an_operational_error(mysql_backend, jpeg_bytes):
     """Regression guard for the DBUtils failover hazard documented on
     `_never_fail_over()`: a lock-wait timeout (an OperationalError) must
     surface to the caller, NOT be silently retried on a fresh
@@ -1007,13 +977,9 @@ def test_never_replays_a_statement_after_an_operational_error(
     zb = ZeroBucket(backend=mysql_backend)
     image_id = zb.put(jpeg_bytes)
 
-    holder = pymysql.connect(
-        **mysql_backend._connect_kwargs, autocommit=False
-    )  # noqa: SLF001
+    holder = pymysql.connect(**mysql_backend._connect_kwargs, autocommit=False)  # noqa: SLF001
     with holder.cursor() as cur:
-        cur.execute(
-            "SELECT id FROM zerobucket_images WHERE id = %s FOR UPDATE;", (image_id,)
-        )
+        cur.execute("SELECT id FROM zerobucket_images WHERE id = %s FOR UPDATE;", (image_id,))
 
     conn = mysql_backend._connect()  # noqa: SLF001
     try:
@@ -1058,27 +1024,16 @@ def test_is_retryable_classification(mysql_backend):
     separate classes untouched by this check."""
     import pymysql
 
-    assert (
-        mysql_backend._is_retryable(pymysql.err.OperationalError(2013, "gone away"))
-        is True
-    )
+    assert mysql_backend._is_retryable(pymysql.err.OperationalError(2013, "gone away")) is True
     assert (
         mysql_backend._is_retryable(
             pymysql.err.OperationalError(1205, "Lock wait timeout exceeded")
         )
         is True
     )
-    assert (
-        mysql_backend._is_retryable(
-            pymysql.err.OperationalError(1213, "Deadlock found")
-        )
-        is True
-    )
+    assert mysql_backend._is_retryable(pymysql.err.OperationalError(1213, "Deadlock found")) is True
     assert mysql_backend._is_retryable(pymysql.err.IntegrityError(1062, "dup")) is False
-    assert (
-        mysql_backend._is_retryable(pymysql.err.ProgrammingError(1064, "syntax"))
-        is False
-    )
+    assert mysql_backend._is_retryable(pymysql.err.ProgrammingError(1064, "syntax")) is False
 
 
 def test_retry_recovers_from_injected_operational_error(mysql_backend):
@@ -1124,9 +1079,7 @@ def test_non_retryable_error_is_not_retried(mysql_backend):
 
     def bad_work(conn):
         attempts.append(1)
-        raise mysql_backend._pymysql.err.IntegrityError(
-            1062, "Duplicate entry"
-        )  # noqa: SLF001
+        raise mysql_backend._pymysql.err.IntegrityError(1062, "Duplicate entry")  # noqa: SLF001
 
     with pytest.raises(pymysql.err.IntegrityError):
         mysql_backend._run(None, bad_work, operation="test_op")  # noqa: SLF001
@@ -1155,12 +1108,14 @@ def test_connection_participation_never_retries(mysql_backend):
 
 def test_retry_recovers_from_a_real_lock_wait_timeout(_mysql_available, jpeg_bytes):
     """End-to-end, not synthetic: a REAL InnoDB lock-wait-timeout,
-    forced by holding a row lock from a separate connection for longer
-    than the retried attempt's own session lock_wait_timeout, must be
+    forced by holding a row lock from a separate connection, must be
     retried and succeed once the lock is released -- not just the
-    injected-exception unit test above."""
-    import threading
+    injected-exception unit test above.
 
+    The lock is released by the test the moment the first attempt has
+    failed, not by a timer: a timer raced against the time it takes to
+    get a pooled connection, and on a slow machine the lock was freed
+    before the first attempt could time out, so no retry happened."""
     setup_backend = MySQLBackend(TEST_MYSQL_URL)
     image_id = setup_backend.put(
         data=jpeg_bytes,
@@ -1174,27 +1129,29 @@ def test_retry_recovers_from_a_real_lock_wait_timeout(_mysql_available, jpeg_byt
 
     holder = setup_backend._connect()  # noqa: SLF001
     with holder.cursor() as cur:
-        cur.execute(
-            "SELECT id FROM zerobucket_images WHERE id = %s FOR UPDATE;", (image_id,)
-        )
-    threading.Timer(1.2, holder.commit).start()  # releases the lock later
+        cur.execute("SELECT id FROM zerobucket_images WHERE id = %s FOR UPDATE;", (image_id,))
 
     attempts = []
 
     def work(conn):
         attempts.append(1)
-        with conn.cursor() as cur:
-            cur.execute("SET SESSION innodb_lock_wait_timeout = 1;")
-            cur.execute(
-                "UPDATE zerobucket_images SET original_filename = %s WHERE id = %s;",
-                ("locked-test", image_id),
-            )
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SET SESSION innodb_lock_wait_timeout = 1;")
+                cur.execute(
+                    "UPDATE zerobucket_images SET original_filename = %s WHERE id = %s;",
+                    ("locked-test", image_id),
+                )
+        except Exception:
+            holder.commit()  # the first attempt failed: release the lock so the retry can win
+            raise
 
-    setup_backend._run(None, work, operation="test_lock")  # noqa: SLF001
-    assert (
-        len(attempts) >= 2
-    ), "expected at least one retry (first attempt should time out)"
-    setup_backend.close()
+    try:
+        setup_backend._run(None, work, operation="test_lock")  # noqa: SLF001
+        assert len(attempts) >= 2, "expected at least one retry (first attempt should time out)"
+    finally:
+        holder.close()
+        setup_backend.close()
 
 
 def test_on_operation_receives_success_events(_mysql_available, jpeg_bytes):
@@ -1242,9 +1199,7 @@ def test_on_operation_receives_failure_events(_mysql_available):
         backend.close()
 
 
-def test_on_operation_exception_does_not_break_real_operation(
-    _mysql_available, jpeg_bytes
-):
+def test_on_operation_exception_does_not_break_real_operation(_mysql_available, jpeg_bytes):
     def bad_callback(event):
         raise RuntimeError("boom")
 
@@ -1269,9 +1224,7 @@ def test_migrate_emits_operation_event(_mysql_available):
         backend.close()
 
 
-def test_dedup_operations_report_same_operation_name_as_classic(
-    _mysql_available, jpeg_bytes
-):
+def test_dedup_operations_report_same_operation_name_as_classic(_mysql_available, jpeg_bytes):
     """Matches OperationEvent's documented convention exactly: a dedup
     put() reports "put", not some dedup-specific name."""
     events = []
@@ -1373,9 +1326,7 @@ def test_startup_does_not_block_behind_an_open_transaction(mysql_backend):
     )
     try:
         with holder.cursor() as cur:
-            cur.execute(
-                "SELECT COUNT(*) FROM zerobucket_images;"
-            )  # holds a metadata lock
+            cur.execute("SELECT COUNT(*) FROM zerobucket_images;")  # holds a metadata lock
             cur.fetchall()
 
         result: dict = {}

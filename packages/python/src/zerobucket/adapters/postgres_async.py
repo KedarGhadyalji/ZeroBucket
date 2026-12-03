@@ -199,7 +199,6 @@ class AsyncPostgresBackend(AsyncStorageBackend):
 
             if self._auto_migrate:
                 try:
-
                     schema = _DEDUP_SCHEMA if self._dedup else _SCHEMA
 
                     async def migrate_work(cur):
@@ -318,9 +317,7 @@ class AsyncPostgresBackend(AsyncStorageBackend):
                     _DEDUP_UPSERT_BLOB,
                     (checksum_sha256, data, mime_type, size_bytes, width, height),
                 )
-                await cur.execute(
-                    _DEDUP_INSERT_REF, (checksum_sha256, original_filename)
-                )
+                await cur.execute(_DEDUP_INSERT_REF, (checksum_sha256, original_filename))
                 row = await cur.fetchone()
                 return str(row[0])
 
@@ -349,9 +346,7 @@ class AsyncPostgresBackend(AsyncStorageBackend):
         except Exception as exc:  # noqa: BLE001
             raise StorageError(f"Failed to store image: {exc}") from exc
 
-    async def put_many(
-        self, rows: list[dict], *, connection: object | None = None
-    ) -> list[str]:
+    async def put_many(self, rows: list[dict], *, connection: object | None = None) -> list[str]:
         """See PostgresBackend.put_many's docstring for the ordering
         guarantee (executemany(returning=True), not a multi-row VALUES
         list) -- identical reasoning applies here, same query, same
@@ -380,9 +375,7 @@ class AsyncPostgresBackend(AsyncStorageBackend):
                     key=lambda params: params[0],
                 )
                 await cur.executemany(_DEDUP_UPSERT_BLOB, blob_params)
-                ref_params = [
-                    (row["checksum_sha256"], row["original_filename"]) for row in rows
-                ]
+                ref_params = [(row["checksum_sha256"], row["original_filename"]) for row in rows]
                 await cur.executemany(_DEDUP_INSERT_REF, ref_params, returning=True)
                 ids = [str((await cur.fetchone())[0])]
                 while cur.nextset():
@@ -419,9 +412,7 @@ class AsyncPostgresBackend(AsyncStorageBackend):
 
     # ---- get --------------------------------------------------------------
 
-    async def _fetch_tiered_bytes(
-        self, object_storage_key: str, *, image_id: str
-    ) -> bytes:
+    async def _fetch_tiered_bytes(self, object_storage_key: str, *, image_id: str) -> bytes:
         """The row says this image lives in object storage: fetch the bytes.
         Same error as the sync adapter if no ObjectStorage was configured.
         The boto3 download is blocking, so it runs in a worker thread. Like
@@ -434,13 +425,9 @@ class AsyncPostgresBackend(AsyncStorageBackend):
                 "constructed without object_storage=... -- configure it "
                 "with the same bucket/credentials used to tier this image."
             )
-        return await asyncio.to_thread(
-            self._object_storage.download, object_storage_key
-        )
+        return await asyncio.to_thread(self._object_storage.download, object_storage_key)
 
-    async def get(
-        self, image_id: str, *, connection: object | None = None
-    ) -> StoredRecord | None:
+    async def get(self, image_id: str, *, connection: object | None = None) -> StoredRecord | None:
         if not is_valid_id(image_id):
             return None  # can never exist; no database round trip
         select_sql = _DEDUP_SELECT_FULL if self._dedup else _SELECT_FULL
@@ -485,13 +472,9 @@ class AsyncPostgresBackend(AsyncStorageBackend):
             return []
 
         if self._dedup:
-            select_many_sql = _DEDUP_SELECT_FULL.replace(
-                "WHERE r.id = %s", "WHERE r.id = ANY(%s)"
-            )
+            select_many_sql = _DEDUP_SELECT_FULL.replace("WHERE r.id = %s", "WHERE r.id = ANY(%s)")
         else:
-            select_many_sql = _SELECT_FULL.replace(
-                "WHERE id = %s", "WHERE id = ANY(%s)"
-            )
+            select_many_sql = _SELECT_FULL.replace("WHERE id = %s", "WHERE id = ANY(%s)")
 
         async def work(cur):
             await cur.execute(select_many_sql, (image_ids,), binary=True)
@@ -616,15 +599,11 @@ class AsyncPostgresBackend(AsyncStorageBackend):
                 length = min(chunk_size, remaining)
 
                 async def work(cur, offset=offset, length=length):
-                    await cur.execute(
-                        select_chunk_sql, (offset, length, image_id), binary=True
-                    )
+                    await cur.execute(select_chunk_sql, (offset, length, image_id), binary=True)
                     return await cur.fetchone()
 
                 try:
-                    row = await self._run(
-                        work, connection=connection, operation="get_stream"
-                    )
+                    row = await self._run(work, connection=connection, operation="get_stream")
                 except Exception as exc:  # noqa: BLE001
                     raise StorageError(f"Failed to stream image: {exc}") from exc
 
@@ -700,24 +679,16 @@ class AsyncPostgresBackend(AsyncStorageBackend):
             if storage_backend != "postgres":
                 return False
             key = str(image_id)
-            await asyncio.to_thread(
-                object_storage.upload, key, bytes(data), mime_type=mime_type
-            )
-            await cur.execute(
-                _UPDATE_AFTER_TIERING, (object_storage.bucket, key, image_id)
-            )
+            await asyncio.to_thread(object_storage.upload, key, bytes(data), mime_type=mime_type)
+            await cur.execute(_UPDATE_AFTER_TIERING, (object_storage.bucket, key, image_id))
             return True
 
         try:
-            return await self._run(
-                work, connection=connection, operation="tier_to_object_storage"
-            )
+            return await self._run(work, connection=connection, operation="tier_to_object_storage")
         except StorageError:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to tier image to object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to tier image to object storage: {exc}") from exc
 
     # ---- delete -------------------------------------------------------------
 

@@ -100,9 +100,7 @@ def _get_shared_client(database_url: str, options: dict) -> ZeroBucket:
     """
     key = (database_url, tuple(sorted(options.items())))
     if key not in _client_cache:
-        _client_cache[key] = ZeroBucket(
-            database_url=database_url, **_sync_options(options)
-        )
+        _client_cache[key] = ZeroBucket(database_url=database_url, **_sync_options(options))
     return _client_cache[key]
 
 
@@ -120,9 +118,7 @@ def _prune_closed_loops() -> bool:
 
     Their pools cannot be closed any more (closing one is a coroutine, and its loop is gone), so
     they are only released for garbage collection. Caller holds `_async_cache_lock`."""
-    stale = [
-        key for key, (loop, _client) in _async_client_cache.items() if loop.is_closed()
-    ]
+    stale = [key for key, (loop, _client) in _async_client_cache.items() if loop.is_closed()]
     for key in stale:
         del _async_client_cache[key]
     return bool(stale)
@@ -198,9 +194,7 @@ class ZeroBucketStorage(Storage):
     """
 
     def __init__(self, database_url: str | None = None, **options: Any) -> None:
-        self._database_url = database_url or getattr(
-            settings, "ZEROBUCKET_DATABASE_URL", None
-        )
+        self._database_url = database_url or getattr(settings, "ZEROBUCKET_DATABASE_URL", None)
         if not self._database_url:
             raise ValueError(
                 "ZeroBucketStorage requires database_url (via STORAGES' "
@@ -281,9 +275,7 @@ class ZeroBucketStorage(Storage):
         """The async client for the running event loop (see the module docstring)."""
         return _get_async_client(self._database_url, self._options)
 
-    async def asave(
-        self, name: str | None, content, max_length: int | None = None
-    ) -> str:
+    async def asave(self, name: str | None, content, max_length: int | None = None) -> str:
         """Async counterpart of Storage.save(): same name handling and validation, same return
         value (the new image id), but the database work runs on the async client."""
         if name is None:
@@ -347,9 +339,7 @@ class ZeroBucketStorage(Storage):
         # gap, not silently wrong. Raising (Django's own convention for
         # "this storage doesn't support this") rather than returning a
         # fabricated value.
-        raise NotImplementedError(
-            "ZeroBucket's metadata() does not currently expose created_at."
-        )
+        raise NotImplementedError("ZeroBucket's metadata() does not currently expose created_at.")
 
     def get_modified_time(self, name: str):
         raise NotImplementedError(

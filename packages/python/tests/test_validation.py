@@ -72,9 +72,7 @@ def test_empty_bytes_rejected():
 
 def test_random_bytes_rejected():
     with pytest.raises(CorruptedImageError):
-        validate_image(
-            b"not an image, just some random bytes here" * 5, max_bytes=10_000_000
-        )
+        validate_image(b"not an image, just some random bytes here" * 5, max_bytes=10_000_000)
 
 
 def test_truncated_image_rejected():

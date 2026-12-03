@@ -36,17 +36,13 @@ async def _body(response) -> bytes:
 
 
 def _save(name: str, data: bytes) -> str:
-    return ZeroBucketStorage(database_url=ZEROBUCKET_DATABASE_URL).save(
-        name, ContentFile(data)
-    )
+    return ZeroBucketStorage(database_url=ZEROBUCKET_DATABASE_URL).save(name, ContentFile(data))
 
 
 # ---- under ASGI -----------------------------------------------------------
 
 
-async def test_serves_the_right_bytes_and_headers_over_asgi(
-    zb_client, jpeg_bytes, monkeypatch
-):
+async def test_serves_the_right_bytes_and_headers_over_asgi(zb_client, jpeg_bytes, monkeypatch):
     name = _save("x.jpg", jpeg_bytes)
 
     def must_not_be_used(self, request, image_id):
@@ -59,9 +55,7 @@ async def test_serves_the_right_bytes_and_headers_over_asgi(
         assert response["Content-Type"] == "image/jpeg"
         assert response["Content-Length"] == str(len(jpeg_bytes))
         assert await _body(response) == jpeg_bytes
-        assert (
-            len(storage_module._async_client_cache) == 1
-        )  # the async client did the work
+        assert len(storage_module._async_client_cache) == 1  # the async client did the work
     finally:
         await ZeroBucketStorage(database_url=ZEROBUCKET_DATABASE_URL).aclose()
 
@@ -158,9 +152,7 @@ async def test_a_subclass_can_point_the_view_at_a_differently_configured_storage
 ):
     class Capped(AsyncServeImageView):
         storage_class = staticmethod(
-            lambda: ZeroBucketStorage(
-                database_url=ZEROBUCKET_DATABASE_URL, max_bytes=5_000_000
-            )
+            lambda: ZeroBucketStorage(database_url=ZEROBUCKET_DATABASE_URL, max_bytes=5_000_000)
         )
 
     name = _save("x.jpg", jpeg_bytes)
@@ -176,9 +168,7 @@ async def test_a_subclass_can_point_the_view_at_a_differently_configured_storage
 # ---- under WSGI -------------------------------------------------------------
 
 
-def test_under_wsgi_it_serves_with_the_sync_client_and_creates_no_async_pool(
-    zb_client, jpeg_bytes
-):
+def test_under_wsgi_it_serves_with_the_sync_client_and_creates_no_async_pool(zb_client, jpeg_bytes):
     name = _save("x.jpg", jpeg_bytes)
     response = Client().get(f"/zerobucket-images/{name}/")
     assert response.status_code == 200

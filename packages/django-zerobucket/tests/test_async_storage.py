@@ -53,9 +53,7 @@ async def test_asave_returns_an_id_and_keeps_the_filename_in_metadata(
     assert zb_client.metadata(name).filename == "my_original_filename.jpg"
 
 
-async def test_asave_with_no_name_uses_the_uploaded_files_own_name(
-    astorage, zb_client, jpeg_bytes
-):
+async def test_asave_with_no_name_uses_the_uploaded_files_own_name(astorage, zb_client, jpeg_bytes):
     name = await astorage.asave(None, SimpleUploadedFile("uploaded.jpg", jpeg_bytes))
     assert zb_client.metadata(name).filename == "uploaded.jpg"
 
@@ -65,9 +63,7 @@ async def test_asave_wraps_a_plain_file_like_object(astorage, jpeg_bytes):
     assert (await astorage.aopen(name)).read() == jpeg_bytes
 
 
-async def test_asave_rejects_a_name_that_climbs_out_of_the_directory(
-    astorage, jpeg_bytes
-):
+async def test_asave_rejects_a_name_that_climbs_out_of_the_directory(astorage, jpeg_bytes):
     with pytest.raises(SuspiciousFileOperation):
         await astorage.asave("../evil.jpg", ContentFile(jpeg_bytes))
 
@@ -115,9 +111,7 @@ async def test_aexists_is_false_for_something_that_is_not_an_id(astorage):
 # ---- async and sync see the same data ------------------------------------
 
 
-async def test_what_asave_stores_the_sync_api_reads_and_the_other_way_round(
-    astorage, jpeg_bytes
-):
+async def test_what_asave_stores_the_sync_api_reads_and_the_other_way_round(astorage, jpeg_bytes):
     async_name = await astorage.asave("a.jpg", ContentFile(jpeg_bytes))
     assert astorage.exists(async_name)
     assert astorage.open(async_name).read() == jpeg_bytes
@@ -150,9 +144,7 @@ async def test_different_options_get_a_different_client(astorage):
     assert other._aclient() is not astorage._aclient()  # noqa: SLF001
 
 
-async def test_aclose_closes_the_pool_and_a_later_call_builds_a_fresh_client(
-    astorage, jpeg_bytes
-):
+async def test_aclose_closes_the_pool_and_a_later_call_builds_a_fresh_client(astorage, jpeg_bytes):
     await astorage.asave("x.jpg", ContentFile(jpeg_bytes))
     first = astorage._aclient()  # noqa: SLF001
     await astorage.aclose()
@@ -169,9 +161,7 @@ async def test_aclose_with_nothing_open_is_a_no_op(astorage):
     await aclose_async_clients()
 
 
-async def test_aclose_async_clients_closes_every_client_of_this_loop(
-    zb_client, jpeg_bytes
-):
+async def test_aclose_async_clients_closes_every_client_of_this_loop(zb_client, jpeg_bytes):
     a = ZeroBucketStorage(database_url=ZEROBUCKET_DATABASE_URL)
     b = ZeroBucketStorage(database_url=ZEROBUCKET_DATABASE_URL, max_bytes=5_000_000)
     await a.asave("a.jpg", ContentFile(jpeg_bytes))
@@ -214,9 +204,7 @@ def test_a_new_loop_after_an_unclosed_one_warns_once_that_this_looks_like_wsgi(
         asyncio.run(use_without_closing())
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        asyncio.run(
-            use_without_closing()
-        )  # the second warning is suppressed: once per process
+        asyncio.run(use_without_closing())  # the second warning is suppressed: once per process
 
 
 def test_closing_before_each_loop_ends_never_warns(zb_client):
@@ -244,9 +232,7 @@ async def test_an_async_before_get_hook_is_enforced_on_both_the_async_and_the_sy
     async def deny_everything(image_id, context):
         return False
 
-    storage = ZeroBucketStorage(
-        database_url=ZEROBUCKET_DATABASE_URL, before_get=deny_everything
-    )
+    storage = ZeroBucketStorage(database_url=ZEROBUCKET_DATABASE_URL, before_get=deny_everything)
     try:
         name = zb_client.put(jpeg_bytes)
         with pytest.raises(AccessDeniedError):
@@ -257,18 +243,14 @@ async def test_an_async_before_get_hook_is_enforced_on_both_the_async_and_the_sy
         await storage.aclose()
 
 
-async def test_an_async_before_get_hook_that_allows_lets_both_paths_read(
-    zb_client, jpeg_bytes
-):
+async def test_an_async_before_get_hook_that_allows_lets_both_paths_read(zb_client, jpeg_bytes):
     calls = []
 
     async def allow_and_record(image_id, context):
         calls.append(image_id)
         return True
 
-    storage = ZeroBucketStorage(
-        database_url=ZEROBUCKET_DATABASE_URL, before_get=allow_and_record
-    )
+    storage = ZeroBucketStorage(database_url=ZEROBUCKET_DATABASE_URL, before_get=allow_and_record)
     try:
         name = zb_client.put(jpeg_bytes)
         assert (await storage.aopen(name)).read() == jpeg_bytes

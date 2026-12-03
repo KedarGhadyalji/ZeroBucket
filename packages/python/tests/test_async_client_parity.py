@@ -127,9 +127,7 @@ async def test_exists_is_not_gated_even_when_the_hook_would_deny(make):
     hook = Recorder(False)
     zb = make(before_get=hook.get)
     assert await zb.exists(image_id) is True
-    assert (
-        hook.calls == []
-    )  # same as the sync client: a bare existence check is not gated
+    assert hook.calls == []  # same as the sync client: a bare existence check is not gated
 
 
 async def test_a_denied_get_never_reaches_the_database(make):
@@ -292,9 +290,7 @@ async def test_put_allowed_when_the_hook_returns_true(make):
     assert await make().exists(image_id)
 
 
-async def test_put_denied_when_the_hook_returns_false_and_nothing_is_stored(
-    make, target
-):
+async def test_put_denied_when_the_hook_returns_false_and_nothing_is_stored(make, target):
     zb = make(before_put=Recorder(False).put)
     with pytest.raises(AccessDeniedError):
         await zb.put(_jpeg())
@@ -355,9 +351,7 @@ async def test_put_many_denied_marks_every_item_and_stores_none(make, target):
 
 async def test_put_many_calls_the_hook_exactly_once_with_the_context(make):
     hook = Recorder(True)
-    await make(before_put=hook.put).put_many(
-        [_jpeg(), _png(), _jpeg((5, 5, 5))], context={"u": 1}
-    )
+    await make(before_put=hook.put).put_many([_jpeg(), _png(), _jpeg((5, 5, 5))], context={"u": 1})
     assert hook.calls == [({"u": 1},)]
 
 
@@ -383,9 +377,7 @@ async def test_with_no_hooks_everything_works_as_before(make):
 async def test_without_optimize_the_exact_bytes_are_stored(make):
     zb = make()
     data = _jpeg(size=(400, 300))
-    image_id = await zb.put(
-        data, max_width=100, quality=10
-    )  # ignored: optimize is False
+    image_id = await zb.put(data, max_width=100, quality=10)  # ignored: optimize is False
     assert (await zb.get(image_id)).data == data
 
 
@@ -395,9 +387,7 @@ async def test_optimize_downscales_to_max_width_and_keeps_the_aspect_ratio(make)
     stored = await zb.get(image_id)
     assert (stored.width, stored.height) == (100, 75)
     assert PILImage.open(io.BytesIO(stored.data)).size == (100, 75)
-    assert (
-        stored.checksum_sha256 == __import__("hashlib").sha256(stored.data).hexdigest()
-    )
+    assert stored.checksum_sha256 == __import__("hashlib").sha256(stored.data).hexdigest()
 
 
 async def test_optimize_can_convert_the_format(make):
@@ -421,9 +411,7 @@ async def test_optimize_strips_metadata(make):
     assert b"SecretCameraMaker" not in (await zb.get(image_id)).data
 
 
-async def test_the_async_and_sync_clients_store_identical_bytes_when_optimizing(
-    make, target
-):
+async def test_the_async_and_sync_clients_store_identical_bytes_when_optimizing(make, target):
     data = _jpeg((90, 40, 200), size=(300, 200))
     async_id = await make().put(data, optimize=True, max_width=120, quality=80)
     sync = ZeroBucket(backend=target.backend())

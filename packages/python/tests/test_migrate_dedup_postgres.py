@@ -51,18 +51,12 @@ def test_created_at_and_updated_at_are_both_kept_exactly(
             (base + timedelta(days=i), base + timedelta(days=100 + i), image_id),
         )
 
-    before = _query(
-        "SELECT id, created_at, updated_at FROM zerobucket_images ORDER BY id;"
-    )
+    before = _query("SELECT id, created_at, updated_at FROM zerobucket_images ORDER BY id;")
     summary = migrate_classic_to_dedup(dedup_images._backend)  # noqa: SLF001
     assert summary["images_migrated"] == 3
 
-    after = _query(
-        "SELECT id, created_at, updated_at FROM zerobucket_image_refs ORDER BY id;"
-    )
-    assert (
-        after == before
-    )  # before 0.34.0 the updated_at column here was the migration time
+    after = _query("SELECT id, created_at, updated_at FROM zerobucket_image_refs ORDER BY id;")
+    assert after == before  # before 0.34.0 the updated_at column here was the migration time
     for image_id in ids:
         images.delete(image_id)
 
@@ -122,9 +116,7 @@ def test_the_migration_reports_one_event_on_success(dedup_images, images, jpeg_b
     assert migrate_events[0].duration_seconds >= 0
 
 
-def test_a_failure_part_way_is_reported_and_leaves_the_dedup_tables_untouched(
-    dedup_images, images
-):
+def test_a_failure_part_way_is_reported_and_leaves_the_dedup_tables_untouched(dedup_images, images):
     """All-or-nothing, and the failure is an event too. A unique index on the file name makes the
     copy fail on the third image (two share a name), after two have already been copied.
     """
@@ -132,9 +124,7 @@ def test_a_failure_part_way_is_reported_and_leaves_the_dedup_tables_untouched(
 
     for i, name in enumerate(["a.jpg", "b.jpg", "same.jpg", "same.jpg"]):
         images.put(_jpeg((i * 40, 10, 10)), filename=name)
-    _query(
-        "CREATE UNIQUE INDEX zb_unique_name ON zerobucket_image_refs (original_filename);"
-    )
+    _query("CREATE UNIQUE INDEX zb_unique_name ON zerobucket_image_refs (original_filename);")
     events = []
     backend = PostgresBackend(TEST_DATABASE_URL, dedup=True, on_operation=events.append)
     try:
@@ -191,9 +181,7 @@ def test_two_migrations_started_at_once_copy_each_image_once(dedup_images, image
     assert _query("SELECT sum(ref_count) FROM zerobucket_blobs;")[0][0] == 12
 
 
-def test_the_migration_waits_for_the_shared_lock_then_runs(
-    dedup_images, images, jpeg_bytes
-):
+def test_the_migration_waits_for_the_shared_lock_then_runs(dedup_images, images, jpeg_bytes):
     """Holds the very lock the npm package takes from another session; the migration must wait for
     it, then complete once it is released. (This is what makes a Python and a Node migration of
     one database exclude each other.)"""
@@ -223,27 +211,17 @@ def test_the_migration_waits_for_the_shared_lock_then_runs(
     assert done.is_set() and out[0]["images_migrated"] == 1
 
 
-def test_the_lock_is_released_after_success_and_after_failure(
-    dedup_images, images, jpeg_bytes
-):
+def test_the_lock_is_released_after_success_and_after_failure(dedup_images, images, jpeg_bytes):
     images.put(jpeg_bytes)
     backend = PostgresBackend(TEST_DATABASE_URL, dedup=True)
     try:
         migrate_classic_to_dedup(backend)
-        assert (
-            _query("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory';")[0][0]
-            == 0
-        )
+        assert _query("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory';")[0][0] == 0
 
-        _query(
-            "DROP TABLE zerobucket_images CASCADE;"
-        )  # now the migration fails inside the lock
+        _query("DROP TABLE zerobucket_images CASCADE;")  # now the migration fails inside the lock
         with pytest.raises(StorageError):
             migrate_classic_to_dedup(backend)
-        assert (
-            _query("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory';")[0][0]
-            == 0
-        )
+        assert _query("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory';")[0][0] == 0
     finally:
         backend.close()
         # put the classic table back for the other tests

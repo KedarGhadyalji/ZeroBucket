@@ -37,9 +37,7 @@ def test_put_without_connection_commits_independently_of_caller_transaction(imag
     app_conn.autocommit = False
     try:
         with app_conn.cursor() as cur:
-            cur.execute(
-                "CREATE TABLE IF NOT EXISTS _test_app_scratch (id serial primary key);"
-            )
+            cur.execute("CREATE TABLE IF NOT EXISTS _test_app_scratch (id serial primary key);")
         app_conn.commit()
 
         with app_conn.cursor() as cur:

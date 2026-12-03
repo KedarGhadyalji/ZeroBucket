@@ -66,9 +66,7 @@ def _compute_ssim(original: bytes, optimized: bytes) -> float:
         # resolution by downscaling the original the same way, so SSIM
         # measures re-encoding quality, not resolution difference.
         opt_h, opt_w = opt_arr.shape[:2]
-        orig_img = PILImage.fromarray(orig_arr).resize(
-            (opt_w, opt_h), PILImage.Resampling.LANCZOS
-        )
+        orig_img = PILImage.fromarray(orig_arr).resize((opt_w, opt_h), PILImage.Resampling.LANCZOS)
         orig_arr = np.array(orig_img)
 
     return ssim(orig_arr, opt_arr, channel_axis=-1, data_range=255)
@@ -80,9 +78,7 @@ def test_default_jpeg_quality_meets_content_appropriate_floor(fixture_name):
     original = fixture_fn()
     floor = SSIM_FLOOR_BY_FIXTURE[fixture_name]
 
-    result = optimize_image(
-        original, target_format="jpeg", max_bytes=_MAX_BYTES
-    )
+    result = optimize_image(original, target_format="jpeg", max_bytes=_MAX_BYTES)
 
     score = _compute_ssim(original, result.data)
     assert score >= floor, (
@@ -97,9 +93,7 @@ def test_default_webp_quality_meets_content_appropriate_floor(fixture_name):
     original = fixture_fn()
     floor = SSIM_FLOOR_BY_FIXTURE[fixture_name]
 
-    result = optimize_image(
-        original, target_format="webp", max_bytes=_MAX_BYTES
-    )
+    result = optimize_image(original, target_format="webp", max_bytes=_MAX_BYTES)
 
     score = _compute_ssim(original, result.data)
     assert score >= floor, (
@@ -118,9 +112,7 @@ def test_low_quality_actually_degrades_ssim():
     good = optimize_image(
         original, target_format="jpeg", quality=DEFAULT_JPEG_QUALITY, max_bytes=_MAX_BYTES
     )
-    bad = optimize_image(
-        original, target_format="jpeg", quality=15, max_bytes=_MAX_BYTES
-    )
+    bad = optimize_image(original, target_format="jpeg", quality=15, max_bytes=_MAX_BYTES)
 
     good_score = _compute_ssim(original, good.data)
     bad_score = _compute_ssim(original, bad.data)
@@ -183,9 +175,7 @@ def test_png_ignores_quality_but_still_processes():
     not an error, and the output should still be a valid, smaller-or-equal
     PNG."""
     original = ALL_FIXTURES["flat_graphic"]()
-    result = optimize_image(
-        original, target_format="png", quality=10, max_bytes=_MAX_BYTES
-    )
+    result = optimize_image(original, target_format="png", quality=10, max_bytes=_MAX_BYTES)
     assert result.mime_type == "image/png"
     assert result.size_bytes <= result.original_size_bytes
 

@@ -93,11 +93,7 @@ def _resolve_database_url(args: argparse.Namespace) -> str:
 
 
 def _require_sqlite_file(target: _Target, hint: str) -> None:
-    if (
-        target.kind == "sqlite"
-        and target.value != ":memory:"
-        and not os.path.exists(target.value)
-    ):
+    if target.kind == "sqlite" and target.value != ":memory:" and not os.path.exists(target.value):
         print(f"SQLite database file {target.value!r} does not exist yet. {hint}")
         sys.exit(1)
 
@@ -113,9 +109,7 @@ def _probe(target: _Target, what: str) -> None:
 
             from .adapters.mysql import _parse_database_url
 
-            pymysql.connect(
-                **_parse_database_url(target.value), connect_timeout=10
-            ).close()
+            pymysql.connect(**_parse_database_url(target.value), connect_timeout=10).close()
     except ImportError as exc:
         _fail(
             f"Error: MySQL/MariaDB support is not installed ({exc}). "
@@ -183,9 +177,7 @@ def _build_object_storage(args: argparse.Namespace):
     key_id = _opt(args, "aws_access_key_id")
     secret = _opt(args, "aws_secret_access_key")
     if bool(key_id) != bool(secret):
-        _fail(
-            "Error: pass both --aws-access-key-id and --aws-secret-access-key, or neither."
-        )
+        _fail("Error: pass both --aws-access-key-id and --aws-secret-access-key, or neither.")
     from .object_storage import ObjectStorage
 
     try:
@@ -215,9 +207,7 @@ def _at_least(args: argparse.Namespace, name: str, minimum: int) -> int | None:
 def cmd_init(args: argparse.Namespace) -> None:
     target = _resolve_target(args)
     dedup = bool(_opt(args, "dedup"))
-    backend = _open_backend(
-        target, dedup=dedup, auto_migrate=True, what="initialize schema"
-    )
+    backend = _open_backend(target, dedup=dedup, auto_migrate=True, what="initialize schema")
     print(
         "zerobucket_blobs and zerobucket_image_refs tables and indexes are ready."
         if dedup
@@ -319,16 +309,10 @@ def cmd_info(args: argparse.Namespace) -> None:
             )
         else:
             print(f"zerobucket_images: {_num(info.count)} image(s)")
-        print(
-            f"  Total stored bytes (application-recorded): {_num(info.total_bytes)} bytes"
-        )
+        print(f"  Total stored bytes (application-recorded): {_num(info.total_bytes)} bytes")
         if info.dedup is not None:
             saved = info.total_bytes - info.dedup.stored_bytes
-            pct = (
-                f"{saved / info.total_bytes * 100:.1f}"
-                if info.total_bytes > 0
-                else "0.0"
-            )
+            pct = f"{saved / info.total_bytes * 100:.1f}" if info.total_bytes > 0 else "0.0"
             print(
                 f"  Physical bytes after dedup:                "
                 f"{_num(info.dedup.stored_bytes)} bytes (saved {_num(saved)} bytes, {pct}%)"
@@ -364,15 +348,11 @@ def cmd_verify(args: argparse.Namespace) -> None:
     store = None
     if _opt(args, "bucket"):
         if dedup:
-            _fail(
-                "Error: --bucket does not apply with --dedup (dedup mode has no tiering)."
-            )
+            _fail("Error: --bucket does not apply with --dedup (dedup mode has no tiering).")
         store = _build_object_storage(args)
     target = _resolve_target(args)
     _require_sqlite_file(target, "Nothing to verify.")
-    backend = _open_backend(
-        target, dedup=dedup, auto_migrate=False, object_storage=store
-    )
+    backend = _open_backend(target, dedup=dedup, auto_migrate=False, object_storage=store)
 
     mismatches: list[str] = []
     errors: list[str] = []
@@ -398,9 +378,7 @@ def cmd_verify(args: argparse.Namespace) -> None:
             else:
                 try:
                     record = backend.get(entry.id)
-                    if (
-                        record is not None
-                    ):  # None: deleted since listing, not corruption
+                    if record is not None:  # None: deleted since listing, not corruption
                         checked += 1
                         actual = hashlib.sha256(bytes(record.data)).hexdigest()
                         if actual != record.checksum_sha256.strip():
@@ -458,13 +436,9 @@ def cmd_tier(args: argparse.Namespace) -> None:
     min_size = _at_least(args, "min_size", 0)
     older_than = _at_least(args, "older_than", 0)
     limit = _at_least(args, "limit", 1)
-    bulk_selection_given = (
-        bool(_opt(args, "all")) or min_size is not None or older_than is not None
-    )
+    bulk_selection_given = bool(_opt(args, "all")) or min_size is not None or older_than is not None
     if image_id and bulk_selection_given:
-        _fail(
-            "Error: can't combine a single IMAGE_ID with --all/--min-size/--older-than."
-        )
+        _fail("Error: can't combine a single IMAGE_ID with --all/--min-size/--older-than.")
     if not image_id and not bulk_selection_given:
         _fail(
             "Error: specify either a single IMAGE_ID to tier, or a bulk "
@@ -479,9 +453,7 @@ def cmd_tier(args: argparse.Namespace) -> None:
     store = _build_object_storage(args)  # argument checks first, before any network I/O
     target = _resolve_target(args)
     _require_sqlite_file(target, "Nothing to tier.")
-    backend = _open_backend(
-        target, dedup=False, auto_migrate=False, object_storage=store
-    )
+    backend = _open_backend(target, dedup=False, auto_migrate=False, object_storage=store)
 
     try:
         if image_id:
@@ -526,18 +498,14 @@ def cmd_tier(args: argparse.Namespace) -> None:
                 print(f"  {i}/{total} processed...")
 
         print()
-        print(
-            f"Tiered: {tiered}, already tiered (skipped): {skipped}, failed: {failed}"
-        )
+        print(f"Tiered: {tiered}, already tiered (skipped): {skipped}, failed: {failed}")
         if failed:
             sys.exit(1)
     finally:
         backend.close()
 
 
-def _add_object_storage_options(
-    parser: argparse.ArgumentParser, *, required: bool
-) -> None:
+def _add_object_storage_options(parser: argparse.ArgumentParser, *, required: bool) -> None:
     parser.add_argument(
         "--bucket",
         required=required,
@@ -577,9 +545,7 @@ def main(argv: list[str] | None = None) -> None:
         epilog="Exit codes: 0 success, 1 problems found or an operation failed, "
         "2 usage or connection error.",
     )
-    parser.add_argument(
-        "--version", action="version", version=f"zerobucket {__version__}"
-    )
+    parser.add_argument("--version", action="version", version=f"zerobucket {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     common = argparse.ArgumentParser(add_help=False)

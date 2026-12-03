@@ -269,9 +269,7 @@ WHERE r.id = %s;
 
 _DEDUP_EXISTS = "SELECT 1 FROM zerobucket_image_refs WHERE id = %s;"
 
-_DEDUP_DELETE_REF = (
-    "DELETE FROM zerobucket_image_refs WHERE id = %s RETURNING checksum_sha256;"
-)
+_DEDUP_DELETE_REF = "DELETE FROM zerobucket_image_refs WHERE id = %s RETURNING checksum_sha256;"
 
 _DEDUP_DECREMENT_BLOB = """
 UPDATE zerobucket_blobs SET ref_count = ref_count - %s
@@ -723,9 +721,7 @@ class PostgresBackend(StorageBackend):
             )
             cur.executemany(_DEDUP_UPSERT_BLOB, blob_params)
 
-            ref_params = [
-                (row["checksum_sha256"], row["original_filename"]) for row in rows
-            ]
+            ref_params = [(row["checksum_sha256"], row["original_filename"]) for row in rows]
             cur.executemany(_DEDUP_INSERT_REF, ref_params, returning=True)
             ids = [str(cur.fetchone()[0])]
             while cur.nextset():
@@ -815,13 +811,9 @@ class PostgresBackend(StorageBackend):
             return []
 
         if self._dedup:
-            select_many_sql = _DEDUP_SELECT_FULL.replace(
-                "WHERE r.id = %s", "WHERE r.id = ANY(%s)"
-            )
+            select_many_sql = _DEDUP_SELECT_FULL.replace("WHERE r.id = %s", "WHERE r.id = ANY(%s)")
         else:
-            select_many_sql = _SELECT_FULL.replace(
-                "WHERE id = %s", "WHERE id = ANY(%s)"
-            )
+            select_many_sql = _SELECT_FULL.replace("WHERE id = %s", "WHERE id = ANY(%s)")
 
         def work(cur):
             cur.execute(select_many_sql, (image_ids,), binary=True)
@@ -954,9 +946,7 @@ class PostgresBackend(StorageBackend):
                 length = min(chunk_size, remaining)
 
                 def work(cur, offset=offset, length=length):
-                    cur.execute(
-                        select_chunk_sql, (offset, length, image_id), binary=True
-                    )
+                    cur.execute(select_chunk_sql, (offset, length, image_id), binary=True)
                     return cur.fetchone()
 
                 try:
@@ -1069,15 +1059,11 @@ class PostgresBackend(StorageBackend):
         except StorageError:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to tier image to object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to tier image to object storage: {exc}") from exc
 
     # ---- delete -------------------------------------------------------------
 
-    def delete(
-        self, image_id: str, *, connection: psycopg.Connection | None = None
-    ) -> bool:
+    def delete(self, image_id: str, *, connection: psycopg.Connection | None = None) -> bool:
         if not is_valid_id(image_id):
             return False
         if self._dedup:
@@ -1124,9 +1110,7 @@ class PostgresBackend(StorageBackend):
             self._delete_tiered_object(object_storage_key)
         return True
 
-    def _delete_dedup(
-        self, image_id: str, *, connection: psycopg.Connection | None
-    ) -> bool:
+    def _delete_dedup(self, image_id: str, *, connection: psycopg.Connection | None) -> bool:
         def work(cur):
             cur.execute(_DEDUP_DELETE_REF, (image_id,))
             row = cur.fetchone()
@@ -1217,9 +1201,7 @@ class PostgresBackend(StorageBackend):
                     checksums_to_check_for_deletion.append(checksum)
 
             if checksums_to_check_for_deletion:
-                cur.execute(
-                    _DEDUP_DELETE_EMPTY_BLOBS, (checksums_to_check_for_deletion,)
-                )
+                cur.execute(_DEDUP_DELETE_EMPTY_BLOBS, (checksums_to_check_for_deletion,))
 
             return deleted_ids
 
@@ -1230,9 +1212,7 @@ class PostgresBackend(StorageBackend):
 
     # ---- exists -------------------------------------------------------------
 
-    def exists(
-        self, image_id: str, *, connection: psycopg.Connection | None = None
-    ) -> bool:
+    def exists(self, image_id: str, *, connection: psycopg.Connection | None = None) -> bool:
         if not is_valid_id(image_id):
             return False
         exists_sql = _DEDUP_EXISTS if self._dedup else _EXISTS
@@ -1272,8 +1252,7 @@ class PostgresBackend(StorageBackend):
             created = "r.created_at" if dedup else "created_at"
             mime = "b.mime_type" if dedup else "mime_type"
             cur.execute(
-                f"SELECT count(*), coalesce(sum({size}), 0), min({created}), "
-                f"max({created}) {frm};"
+                f"SELECT count(*), coalesce(sum({size}), 0), min({created}), max({created}) {frm};"
             )
             count, total_bytes, oldest, newest = cur.fetchone()
             if dedup:
@@ -1282,22 +1261,16 @@ class PostgresBackend(StorageBackend):
                     "+ pg_total_relation_size('zerobucket_image_refs'));"
                 )
             else:
-                cur.execute(
-                    "SELECT pg_size_pretty(pg_total_relation_size('zerobucket_images'));"
-                )
+                cur.execute("SELECT pg_size_pretty(pg_total_relation_size('zerobucket_images'));")
             on_disk = cur.fetchone()[0]
             cur.execute(
                 f"SELECT {mime}, count(*), coalesce(sum({size}), 0) {frm} "
                 f"GROUP BY {mime} ORDER BY count(*) DESC, {mime};"
             )
-            by_format = tuple(
-                FormatStat(m, int(n), int(b)) for m, n, b in cur.fetchall()
-            )
+            by_format = tuple(FormatStat(m, int(n), int(b)) for m, n, b in cur.fetchall())
             tiered = dedup_stats = None
             if dedup:
-                cur.execute(
-                    "SELECT count(*), coalesce(sum(size_bytes), 0) FROM zerobucket_blobs;"
-                )
+                cur.execute("SELECT count(*), coalesce(sum(size_bytes), 0) FROM zerobucket_blobs;")
                 n, b = cur.fetchone()
                 dedup_stats = DedupStats(int(n), int(b))
             else:
@@ -1366,11 +1339,7 @@ class PostgresBackend(StorageBackend):
             else "FROM zerobucket_images"
         )
         tier = "false" if dedup else "(storage_backend = 'object_storage')"
-        order = (
-            "ORDER BY random()"
-            if sample is not None
-            else f"ORDER BY {created}, {id_col}"
-        )
+        order = "ORDER BY random()" if sample is not None else f"ORDER BY {created}, {id_col}"
         cap = sample if sample is not None else limit
         sql = f"SELECT {id_col}, {tier} {frm}"
         if where:
@@ -1394,9 +1363,7 @@ class PostgresBackend(StorageBackend):
         self._pool.close()
 
 
-def migrate_classic_to_dedup(
-    dedup_backend: PostgresBackend, *, batch_size: int = 200
-) -> dict:
+def migrate_classic_to_dedup(dedup_backend: PostgresBackend, *, batch_size: int = 200) -> dict:
     """One-time, NON-DESTRUCTIVE migration: copy every row from the
     classic zerobucket_images table into `dedup_backend`'s dedup tables
     (zerobucket_blobs / zerobucket_image_refs), preserving every

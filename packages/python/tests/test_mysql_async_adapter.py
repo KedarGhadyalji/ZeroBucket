@@ -45,9 +45,7 @@ def _mysql_available():
         backend = MySQLBackend(TEST_MYSQL_URL)
         backend.close()
     except Exception as exc:  # noqa: BLE001
-        pytest.skip(
-            f"No reachable test MySQL/MariaDB database ({TEST_MYSQL_URL}): {exc}"
-        )
+        pytest.skip(f"No reachable test MySQL/MariaDB database ({TEST_MYSQL_URL}): {exc}")
 
 
 @pytest.fixture(autouse=True)
@@ -142,9 +140,7 @@ async def test_put_many_partial_failure_is_best_effort(async_mysql_images):
 async def test_get_many_mixed_found_and_missing(async_mysql_images):
     data = _jpeg_bytes()
     image_id = await async_mysql_images.put(data)
-    results = await async_mysql_images.get_many(
-        [image_id, "00000000-0000-0000-0000-000000000000"]
-    )
+    results = await async_mysql_images.get_many([image_id, "00000000-0000-0000-0000-000000000000"])
     by_id = {r.image_id: r for r in results}
     assert by_id[image_id].success
     assert not by_id["00000000-0000-0000-0000-000000000000"].success
@@ -157,9 +153,7 @@ async def test_get_many_empty_list(async_mysql_images):
 async def test_delete_many_mixed(async_mysql_images):
     id_a = await async_mysql_images.put(_jpeg_bytes())
     id_b = await async_mysql_images.put(_jpeg_bytes())
-    results = await async_mysql_images.delete_many(
-        [id_a, "00000000-0000-0000-0000-000000000000"]
-    )
+    results = await async_mysql_images.delete_many([id_a, "00000000-0000-0000-0000-000000000000"])
     by_id = {r.image_id: r for r in results}
     assert by_id[id_a].deleted is True
     assert by_id["00000000-0000-0000-0000-000000000000"].deleted is False
@@ -365,9 +359,7 @@ async def test_pool_reuses_connections_instead_of_opening_one_per_operation(
 async def test_pool_exhaustion_times_out_with_clear_error(_mysql_available):
     import time
 
-    backend = AsyncMySQLBackend(
-        TEST_MYSQL_URL, pool_min_size=1, pool_max_size=1, pool_timeout=0.5
-    )
+    backend = AsyncMySQLBackend(TEST_MYSQL_URL, pool_min_size=1, pool_max_size=1, pool_timeout=0.5)
     zb = AsyncZeroBucket(backend=backend)
     try:
         await zb.exists("00000000-0000-0000-0000-000000000000")  # creates the pool
@@ -398,9 +390,7 @@ async def test_failed_operation_does_not_poison_the_pool(_mysql_available):
     """Single-slot pool: a failed put() (oversized checksum for
     CHAR(64)) must roll back and release its connection, so the very
     next call still works instead of deadlocking on a lost slot."""
-    backend = AsyncMySQLBackend(
-        TEST_MYSQL_URL, pool_min_size=1, pool_max_size=1, pool_timeout=3
-    )
+    backend = AsyncMySQLBackend(TEST_MYSQL_URL, pool_min_size=1, pool_max_size=1, pool_timeout=3)
     try:
         with pytest.raises(StorageError):
             await backend.put(
@@ -418,9 +408,7 @@ async def test_failed_operation_does_not_poison_the_pool(_mysql_available):
 
 
 async def test_unreachable_server_raises_storage_error(_mysql_available):
-    backend = AsyncMySQLBackend(
-        "mysql://nobody:nothing@127.0.0.1:1/none", pool_timeout=1
-    )
+    backend = AsyncMySQLBackend("mysql://nobody:nothing@127.0.0.1:1/none", pool_timeout=1)
     with pytest.raises(StorageError, match="Could not connect"):
         await backend.exists("00000000-0000-0000-0000-000000000000")
 
@@ -504,21 +492,11 @@ async def test_async_is_retryable_classification(_mysql_available):
     backend = await _async_backend()
     try:
         err = pymysql.err
-        assert (
-            backend._is_retryable(err.OperationalError(2013, "gone")) is True
-        )  # noqa: SLF001
-        assert (
-            backend._is_retryable(err.OperationalError(1205, "lock wait")) is True
-        )  # noqa: SLF001
-        assert (
-            backend._is_retryable(err.OperationalError(1213, "deadlock")) is True
-        )  # noqa: SLF001
-        assert (
-            backend._is_retryable(err.IntegrityError(1062, "dup")) is False
-        )  # noqa: SLF001
-        assert (
-            backend._is_retryable(err.ProgrammingError(1064, "syntax")) is False
-        )  # noqa: SLF001
+        assert backend._is_retryable(err.OperationalError(2013, "gone")) is True  # noqa: SLF001
+        assert backend._is_retryable(err.OperationalError(1205, "lock wait")) is True  # noqa: SLF001
+        assert backend._is_retryable(err.OperationalError(1213, "deadlock")) is True  # noqa: SLF001
+        assert backend._is_retryable(err.IntegrityError(1062, "dup")) is False  # noqa: SLF001
+        assert backend._is_retryable(err.ProgrammingError(1064, "syntax")) is False  # noqa: SLF001
         assert backend._is_retryable(ValueError("nope")) is False  # noqa: SLF001
     finally:
         await backend.close()
@@ -556,9 +534,7 @@ async def test_async_retry_exhausts_and_raises_after_max_retries(_mysql_availabl
     import pymysql
 
     events = []
-    backend = await _async_backend(
-        max_retries=2, retry_base_delay=0.01, on_operation=events.append
-    )
+    backend = await _async_backend(max_retries=2, retry_base_delay=0.01, on_operation=events.append)
     attempts = []
 
     async def always_flaky(conn):
@@ -677,23 +653,20 @@ async def test_async_retry_reruns_whole_batch_without_duplicating_rows(
         await backend.close()
 
 
-async def test_async_retry_recovers_from_a_real_lock_wait_timeout(
-    _mysql_available, jpeg_bytes
-):
+async def test_async_retry_recovers_from_a_real_lock_wait_timeout(_mysql_available, jpeg_bytes):
     """End to end, not synthetic: a REAL InnoDB lock-wait-timeout, forced
-    by holding a row lock from another connection for longer than the
-    attempt's own session lock_wait_timeout, is retried and then
-    succeeds once the lock is released."""
-    import threading
+    by holding a row lock from another connection, is retried and then
+    succeeds once the lock is released.
 
+    The lock is released by the test the moment the first attempt has
+    failed, not by a timer: a timer raced against the time it takes to
+    get a pooled connection, and on a slow machine the lock was freed
+    before the first attempt could time out, so no retry happened."""
     setup = MySQLBackend(TEST_MYSQL_URL)
     image_id = setup.put(**_row(jpeg_bytes))
     holder = setup._connect()  # noqa: SLF001
     with holder.cursor() as cur:
-        cur.execute(
-            "SELECT id FROM zerobucket_images WHERE id = %s FOR UPDATE;", (image_id,)
-        )
-    threading.Timer(1.2, holder.commit).start()  # releases the lock later
+        cur.execute("SELECT id FROM zerobucket_images WHERE id = %s FOR UPDATE;", (image_id,))
 
     events = []
     backend = await _async_backend(pool_max_size=1, on_operation=events.append)
@@ -701,19 +674,21 @@ async def test_async_retry_recovers_from_a_real_lock_wait_timeout(
 
     async def work(conn):
         attempts.append(1)
-        async with conn.cursor() as cur:
-            await cur.execute("SET SESSION innodb_lock_wait_timeout = 1;")
-            await cur.execute(
-                "UPDATE zerobucket_images SET original_filename = %s WHERE id = %s;",
-                ("locked-test", image_id),
-            )
+        try:
+            async with conn.cursor() as cur:
+                await cur.execute("SET SESSION innodb_lock_wait_timeout = 1;")
+                await cur.execute(
+                    "UPDATE zerobucket_images SET original_filename = %s WHERE id = %s;",
+                    ("locked-test", image_id),
+                )
+        except Exception:
+            holder.commit()  # the first attempt failed: release the lock so the retry can win
+            raise
 
     try:
         events.clear()
         await backend._run(work, operation="test_lock")  # noqa: SLF001
-        assert (
-            len(attempts) >= 2
-        ), "first attempt should have timed out and been retried"
+        assert len(attempts) >= 2, "first attempt should have timed out and been retried"
         assert events[-1].success is True
         assert events[-1].retry_count == len(attempts) - 1
     finally:
@@ -724,9 +699,7 @@ async def test_async_retry_recovers_from_a_real_lock_wait_timeout(
 
 async def test_async_on_operation_receives_success_events(_mysql_available, jpeg_bytes):
     events = []
-    zb = AsyncZeroBucket(
-        backend=AsyncMySQLBackend(TEST_MYSQL_URL, on_operation=events.append)
-    )
+    zb = AsyncZeroBucket(backend=AsyncMySQLBackend(TEST_MYSQL_URL, on_operation=events.append))
     try:
         image_id = await zb.put(jpeg_bytes)
         events.clear()  # drop the migrate and first-put events
@@ -776,13 +749,9 @@ async def test_async_on_operation_exception_does_not_break_real_operation(
     def bad_callback(event):
         raise RuntimeError("boom")
 
-    zb = AsyncZeroBucket(
-        backend=AsyncMySQLBackend(TEST_MYSQL_URL, on_operation=bad_callback)
-    )
+    zb = AsyncZeroBucket(backend=AsyncMySQLBackend(TEST_MYSQL_URL, on_operation=bad_callback))
     try:
-        image_id = await zb.put(
-            jpeg_bytes
-        )  # must not raise despite the callback failing
+        image_id = await zb.put(jpeg_bytes)  # must not raise despite the callback failing
         assert await zb.exists(image_id) is True
     finally:
         await zb.close()
@@ -804,9 +773,7 @@ async def test_async_migrate_emits_operation_event(_mysql_available):
 
 async def test_async_no_migrate_event_when_auto_migrate_is_off(_mysql_available):
     events = []
-    backend = AsyncMySQLBackend(
-        TEST_MYSQL_URL, auto_migrate=False, on_operation=events.append
-    )
+    backend = AsyncMySQLBackend(TEST_MYSQL_URL, auto_migrate=False, on_operation=events.append)
     try:
         await backend.exists("00000000-0000-0000-0000-000000000000")
         assert [e.operation for e in events] == ["exists"]
@@ -818,9 +785,7 @@ async def test_async_get_stream_emits_one_event_per_chunk_plus_metadata_lookup(
     _mysql_available,
 ):
     events = []
-    zb = AsyncZeroBucket(
-        backend=AsyncMySQLBackend(TEST_MYSQL_URL, on_operation=events.append)
-    )
+    zb = AsyncZeroBucket(backend=AsyncMySQLBackend(TEST_MYSQL_URL, on_operation=events.append))
     try:
         image_id = await zb.put(_noisy_jpeg_bytes())
         events.clear()

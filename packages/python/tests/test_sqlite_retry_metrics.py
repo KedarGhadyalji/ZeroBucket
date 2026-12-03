@@ -144,9 +144,7 @@ def test_sync_retry_recovers_from_injected_lock_error(path):
 
 def test_sync_retry_exhausts_after_max_retries(path):
     events = []
-    backend = SQLiteBackend(
-        path, max_retries=2, retry_base_delay=0.01, on_operation=events.append
-    )
+    backend = SQLiteBackend(path, max_retries=2, retry_base_delay=0.01, on_operation=events.append)
     attempts = []
 
     def always_locked(conn):
@@ -231,9 +229,7 @@ def test_sync_retry_reruns_whole_batch_without_duplicating_rows(path):
     assert state["failed"] is True
     assert len(ids) == 2
     with contextlib.closing(sqlite3.connect(path)) as conn:
-        assert (
-            conn.execute("SELECT COUNT(*) FROM zerobucket_images;").fetchone()[0] == 2
-        )
+        assert conn.execute("SELECT COUNT(*) FROM zerobucket_images;").fetchone()[0] == 2
 
 
 def test_sync_retry_recovers_from_real_lock_contention(path, short_busy_timeout):
@@ -249,9 +245,7 @@ def test_sync_retry_recovers_from_real_lock_contention(path, short_busy_timeout)
         assert backend.exists(image_id) is True
         put_events = [e for e in events if e.operation == "put"]
         assert put_events[0].success is True
-        assert (
-            put_events[0].retry_count >= 1
-        ), "the first attempt should have hit the lock"
+        assert put_events[0].retry_count >= 1, "the first attempt should have hit the lock"
     finally:
         timer.cancel()
         timer.join()
@@ -366,9 +360,7 @@ async def _ready_async(path, **kwargs) -> AsyncSQLiteBackend:
 
 async def test_async_retry_recovers_from_injected_lock_error(path):
     events = []
-    backend = await _ready_async(
-        path, retry_base_delay=0.01, on_operation=events.append
-    )
+    backend = await _ready_async(path, retry_base_delay=0.01, on_operation=events.append)
     attempts = []
 
     async def flaky(conn):
@@ -449,9 +441,7 @@ async def test_async_retry_reruns_whole_batch_without_duplicating_rows(path):
         backend._run = real_run  # noqa: SLF001
     assert state["failed"] is True and len(ids) == 2
     with contextlib.closing(sqlite3.connect(path)) as conn:
-        assert (
-            conn.execute("SELECT COUNT(*) FROM zerobucket_images;").fetchone()[0] == 2
-        )
+        assert conn.execute("SELECT COUNT(*) FROM zerobucket_images;").fetchone()[0] == 2
 
 
 async def test_async_retry_recovers_from_real_lock_contention(path, short_busy_timeout):
@@ -531,8 +521,6 @@ async def test_async_get_stream_emits_info_lookup_plus_one_event_per_chunk(path)
         stream = await zb.get_stream(image_id, chunk_size=1000)
         chunks = [c async for c in stream]
         assert len(chunks) > 1
-        assert len([e for e in events if e.operation == "get_stream"]) == 1 + len(
-            chunks
-        )
+        assert len([e for e in events if e.operation == "get_stream"]) == 1 + len(chunks)
     finally:
         await zb.close()

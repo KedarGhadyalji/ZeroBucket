@@ -256,18 +256,14 @@ async def test_the_image_and_the_callers_own_write_are_atomic(env):
 async def test_put_many_with_connection_rolls_back_and_commits_as_a_unit(env):
     zb = env.client()
     app = await env.session()
-    results = await zb.put_many(
-        [_jpeg((1, 1, 1)), _jpeg((2, 2, 2))], connection=app.conn
-    )
+    results = await zb.put_many([_jpeg((1, 1, 1)), _jpeg((2, 2, 2))], connection=app.conn)
     ids = [r.image_id for r in results]
     assert all(r.error is None for r in results)
     await app.rollback()
     assert [await zb.exists(i) for i in ids] == [False, False]
 
     app = await env.session()
-    results = await zb.put_many(
-        [_jpeg((3, 3, 3)), _jpeg((4, 4, 4))], connection=app.conn
-    )
+    results = await zb.put_many([_jpeg((3, 3, 3)), _jpeg((4, 4, 4))], connection=app.conn)
     ids = [r.image_id for r in results]
     await app.commit()
     assert [await zb.exists(i) for i in ids] == [True, True]
@@ -310,9 +306,7 @@ async def test_delete_with_connection_rolls_back_with_the_callers_transaction(en
     image_id = await zb.put(_jpeg())
     app = await env.session()
     assert await zb.delete(image_id, connection=app.conn) is True
-    assert (
-        await zb.exists(image_id, connection=app.conn) is False
-    )  # gone inside the transaction
+    assert await zb.exists(image_id, connection=app.conn) is False  # gone inside the transaction
     assert await zb.exists(image_id) is True  # still there for everyone else
     await app.rollback()
     assert await zb.exists(image_id) is True
@@ -345,9 +339,7 @@ async def test_dedup_puts_with_connection_leave_no_blob_behind_on_rollback(env):
     red = _jpeg((200, 0, 0))
     app = await env.session()
     await zb.put(red, connection=app.conn)
-    await zb.put(
-        red, connection=app.conn
-    )  # same bytes: one blob, ref_count 2, inside the tx
+    await zb.put(red, connection=app.conn)  # same bytes: one blob, ref_count 2, inside the tx
     assert await app.scalar("SELECT ref_count FROM zerobucket_blobs;") == 2
     await app.rollback()
 
@@ -433,9 +425,7 @@ async def test_tier_with_connection_follows_the_databases_transaction_rules(env,
         app = await env.session(autocommit_mode=True)
         assert await zb.tier_to_object_storage(image_id, connection=app.conn) is True
         assert await app.scalar("SELECT 1;") == 1  # the connection was not closed
-        assert (
-            await zb.tier_to_object_storage(image_id) is False
-        )  # committed: already tiered
+        assert await zb.tier_to_object_storage(image_id) is False  # committed: already tiered
         return
 
     app = await env.session()
@@ -448,9 +438,7 @@ async def test_tier_with_connection_follows_the_databases_transaction_rules(env,
     app = await env.session()
     assert await zb.tier_to_object_storage(other, connection=app.conn) is True
     await app.commit()
-    assert (
-        await zb.tier_to_object_storage(other) is False
-    )  # committed with the caller's work
+    assert await zb.tier_to_object_storage(other) is False  # committed with the caller's work
 
 
 async def test_deleting_a_tiered_image_with_connection_leaves_the_object_alone(env, s3):
@@ -467,9 +455,7 @@ async def test_deleting_a_tiered_image_with_connection_leaves_the_object_alone(e
     assert await zb.delete(image_id, connection=app.conn) is True
     await app.rollback()
     assert client.list_objects_v2(Bucket=bucket)["KeyCount"] == 1
-    assert (
-        await zb.exists(image_id) is True
-    )  # and the row is back, still pointing at it
+    assert await zb.exists(image_id) is True  # and the row is back, still pointing at it
 
     app = await env.session()
     await zb.delete(image_id, connection=app.conn)
@@ -521,9 +507,7 @@ async def test_a_backend_without_connection_support_still_works_until_one_is_pas
     inner = _async_backend(env.target, retry_base_delay=0.01)
     zb = AsyncZeroBucket(backend=_OldBackend(inner))
     try:
-        image_id = await zb.put(
-            _jpeg()
-        )  # no connection= -> the client does not pass one
+        image_id = await zb.put(_jpeg())  # no connection= -> the client does not pass one
         assert await zb.exists(image_id) is True
         with pytest.raises(TypeError):  # asking for one is the only thing that fails
             await zb.put(_jpeg(), connection=object())

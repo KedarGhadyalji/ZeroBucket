@@ -104,13 +104,9 @@ class ObjectStorage:
         `key` already exists (S3's own PutObject semantics -- no
         separate "create vs overwrite" concept at this layer)."""
         try:
-            self._client.put_object(
-                Bucket=self._bucket, Key=key, Body=data, ContentType=mime_type
-            )
+            self._client.put_object(Bucket=self._bucket, Key=key, Body=data, ContentType=mime_type)
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to upload {key!r} to object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to upload {key!r} to object storage: {exc}") from exc
 
     def download(self, key: str) -> bytes:
         """Download and return the full object at `key`."""
@@ -118,9 +114,7 @@ class ObjectStorage:
             response = self._client.get_object(Bucket=self._bucket, Key=key)
             return response["Body"].read()
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to download {key!r} from object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to download {key!r} from object storage: {exc}") from exc
 
     def download_stream(
         self, key: str, *, chunk_size: int = DEFAULT_STREAM_CHUNK_SIZE
@@ -144,9 +138,7 @@ class ObjectStorage:
             head = self._client.head_object(Bucket=self._bucket, Key=key)
             total_size = head["ContentLength"]
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to read {key!r} from object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to read {key!r} from object storage: {exc}") from exc
 
         def generator() -> Iterator[bytes]:
             offset = 0
@@ -182,9 +174,7 @@ class ObjectStorage:
         try:
             self._client.delete_object(Bucket=self._bucket, Key=key)
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to delete {key!r} from object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to delete {key!r} from object storage: {exc}") from exc
 
     def exists(self, key: str) -> bool:
         try:

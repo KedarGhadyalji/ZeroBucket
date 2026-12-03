@@ -87,9 +87,7 @@ def test_deleting_one_of_two_references_keeps_the_blob_alive(dedup_images, jpeg_
     assert _raw_blob_count() == 1  # blob row itself still exists
 
 
-def test_deleting_the_last_reference_actually_deletes_the_blob(
-    dedup_images, jpeg_bytes
-):
+def test_deleting_the_last_reference_actually_deletes_the_blob(dedup_images, jpeg_bytes):
     id1 = dedup_images.put(jpeg_bytes)
     id2 = dedup_images.put(jpeg_bytes)
     checksum = dedup_images.metadata(id1).checksum_sha256
@@ -129,9 +127,7 @@ def test_metadata_has_no_dimensions_mismatch_with_get(dedup_images, jpeg_bytes):
     assert meta.checksum_sha256 == full.checksum_sha256
 
 
-def test_concurrent_identical_uploads_produce_correct_ref_count(
-    dedup_images, jpeg_bytes
-):
+def test_concurrent_identical_uploads_produce_correct_ref_count(dedup_images, jpeg_bytes):
     """The real thing, not a simulation: N real ZeroBucket.put() calls
     for the SAME content, from real threads, hitting the real dedup
     client. Confirms no lost updates under genuine concurrent load."""
@@ -163,9 +159,7 @@ def test_concurrent_identical_uploads_produce_correct_ref_count(
     assert _raw_blob_count() == 0
 
 
-def test_put_many_with_duplicate_content_within_one_batch(
-    dedup_images, jpeg_bytes, png_bytes
-):
+def test_put_many_with_duplicate_content_within_one_batch(dedup_images, jpeg_bytes, png_bytes):
     """The same content appearing 3 times within a single put_many()
     batch must correctly accumulate ref_count to 3, not 1 -- verified
     empirically as a prerequisite before this method was written; this
@@ -230,16 +224,12 @@ def test_connection_rollback_undoes_both_blob_and_ref_together(
         conn.rollback()
 
         assert dedup_images.exists(image_id) is False
-        assert (
-            _raw_blob_count() == 0
-        )  # the blob insert was rolled back too, not left dangling
+        assert _raw_blob_count() == 0  # the blob insert was rolled back too, not left dangling
     finally:
         conn.close()
 
 
-def test_dedup_mode_does_not_interfere_with_classic_mode_tables(
-    dedup_images, images, jpeg_bytes
-):
+def test_dedup_mode_does_not_interfere_with_classic_mode_tables(dedup_images, images, jpeg_bytes):
     """Both a classic-mode `images` instance and a dedup-mode
     `dedup_images` instance operating against the SAME database
     concurrently -- proving the separate-table design genuinely prevents
@@ -404,9 +394,7 @@ def test_overlapping_dedup_delete_many_batches_do_not_deadlock(dedup_images):
 # ---- migrate_classic_to_dedup: re-runs and tiered rows ---------------------
 
 
-def test_migrate_classic_to_dedup_can_be_run_twice(
-    dedup_images, images, jpeg_bytes, png_bytes
-):
+def test_migrate_classic_to_dedup_can_be_run_twice(dedup_images, images, jpeg_bytes, png_bytes):
     """REGRESSION: a second run used to fail on duplicate primary keys (and
     roll everything back). It must now be a safe no-op for rows already
     migrated, and must not double-count blob ref_counts."""
@@ -465,7 +453,8 @@ def test_migrate_classic_to_dedup_streams_in_batches(dedup_images, images, jpeg_
 
     ids = [images.put(jpeg_bytes) for _ in range(7)]
     summary = migrate_classic_to_dedup(
-        dedup_images._backend, batch_size=3  # noqa: SLF001
+        dedup_images._backend,
+        batch_size=3,  # noqa: SLF001
     )
     assert summary["images_migrated"] == 7
     assert summary["distinct_blobs_created"] == 1

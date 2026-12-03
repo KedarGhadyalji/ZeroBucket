@@ -25,9 +25,7 @@ NIL = "00000000-0000-0000-0000-000000000000"
 
 
 def test_the_poison_pill_is_detected_and_a_real_function_is_not(monkeypatch):
-    monkeypatch.setattr(
-        pymysql.converters, "escape_dict", "DO NOT IMPORT THIS!!!", raising=False
-    )
+    monkeypatch.setattr(pymysql.converters, "escape_dict", "DO NOT IMPORT THIS!!!", raising=False)
     assert _pymysql_breaks_aiomysql() is True
     monkeypatch.setattr(pymysql.converters, "escape_dict", lambda *a: {}, raising=False)
     assert _pymysql_breaks_aiomysql() is False
@@ -37,9 +35,7 @@ async def test_a_poisoned_pymysql_fails_at_start_up_not_at_the_first_upload(
     monkeypatch,
 ):
     pytest.importorskip("aiomysql")
-    monkeypatch.setattr(
-        pymysql.converters, "escape_dict", "DO NOT IMPORT THIS!!!", raising=False
-    )
+    monkeypatch.setattr(pymysql.converters, "escape_dict", "DO NOT IMPORT THIS!!!", raising=False)
     backend = AsyncMySQLBackend(URL)
     with pytest.raises(StorageError, match=r"PyMySQL<1\.2\.0") as caught:
         await backend.exists(NIL)
@@ -53,9 +49,11 @@ async def test_an_installed_aiomysql_that_fails_to_import_is_not_reported_as_mis
     be exactly the wrong advice -- it is installed."""
     package = tmp_path / "aiomysql"
     package.mkdir()
-    (package / "__init__.py").write_text(textwrap.dedent("""
+    (package / "__init__.py").write_text(
+        textwrap.dedent("""
             raise ImportError("cannot import name 'escape_dict' from 'pymysql.converters'")
-            """))
+            """)
+    )
     monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.delitem(sys.modules, "aiomysql", raising=False)
     invalidate_caches()
@@ -69,9 +67,7 @@ async def test_an_installed_aiomysql_that_fails_to_import_is_not_reported_as_mis
 
 
 async def test_a_really_missing_aiomysql_still_says_to_install_it(monkeypatch):
-    monkeypatch.setitem(
-        sys.modules, "aiomysql", None
-    )  # makes `import aiomysql` raise ImportError
+    monkeypatch.setitem(sys.modules, "aiomysql", None)  # makes `import aiomysql` raise ImportError
     backend = AsyncMySQLBackend(URL)
     with pytest.raises(StorageError, match="requires aiomysql"):
         await backend.exists(NIL)

@@ -47,9 +47,7 @@ def tier_selected_images(modeladmin, request, queryset):
     model = queryset.model
     say = modeladmin.message_user
     try:
-        fields = zerobucket_file_fields(
-            model, getattr(modeladmin, "zerobucket_fields", None)
-        )
+        fields = zerobucket_file_fields(model, getattr(modeladmin, "zerobucket_fields", None))
     except ImproperlyConfigured as exc:
         say(request, str(exc), messages.ERROR)
         return
@@ -95,9 +93,7 @@ def tier_selected_images(modeladmin, request, queryset):
                 failures.append(str(exc))
 
     if looked_at == 0:
-        say(
-            request, "None of the selected objects has an image to move.", messages.INFO
-        )
+        say(request, "None of the selected objects has an image to move.", messages.INFO)
         return
 
     parts = []

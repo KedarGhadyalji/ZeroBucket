@@ -99,9 +99,7 @@ def test_put_many_with_custom_filenames(images):
 
 def test_put_many_mismatched_filenames_length_raises(images):
     with pytest.raises(ValueError):
-        images.put_many(
-            [_jpeg((1, 0, 0)), _jpeg((0, 1, 0))], filenames=["only_one.jpg"]
-        )
+        images.put_many([_jpeg((1, 0, 0)), _jpeg((0, 1, 0))], filenames=["only_one.jpg"])
 
 
 def test_put_many_applies_optimize_to_whole_batch(images):

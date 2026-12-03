@@ -88,8 +88,6 @@ class AccessDeniedError(ZeroBucketError):
         self.operation = operation
         self.image_id = image_id
         if image_id is not None:
-            super().__init__(
-                f"{operation} denied for image {image_id!r} by the before_get hook"
-            )
+            super().__init__(f"{operation} denied for image {image_id!r} by the before_get hook")
         else:
             super().__init__(f"{operation} denied by the before_put hook")

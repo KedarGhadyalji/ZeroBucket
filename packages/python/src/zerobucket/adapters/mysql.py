@@ -443,13 +443,9 @@ def _migrate_tiering(cur) -> None:
             "ADD COLUMN storage_backend VARCHAR(20) NOT NULL DEFAULT 'mysql';"
         )
     if "object_storage_bucket" not in existing:
-        cur.execute(
-            "ALTER TABLE zerobucket_images ADD COLUMN object_storage_bucket VARCHAR(255);"
-        )
+        cur.execute("ALTER TABLE zerobucket_images ADD COLUMN object_storage_bucket VARCHAR(255);")
     if "object_storage_key" not in existing:
-        cur.execute(
-            "ALTER TABLE zerobucket_images ADD COLUMN object_storage_key VARCHAR(512);"
-        )
+        cur.execute("ALTER TABLE zerobucket_images ADD COLUMN object_storage_key VARCHAR(512);")
     # Only issue the MODIFY when `data` is still NOT NULL. Even a no-op
     # ALTER TABLE waits behind every open transaction that has touched the
     # table (metadata lock), and while it waits it blocks every other
@@ -712,9 +708,7 @@ class MySQLBackend(StorageBackend):
                 time.sleep(min(delay, remaining))
                 delay = min(delay * 2, 0.25)  # capped exponential backoff
             except Exception as exc:  # noqa: BLE001
-                raise StorageError(
-                    f"Failed to connect to MySQL/MariaDB: {exc}"
-                ) from exc
+                raise StorageError(f"Failed to connect to MySQL/MariaDB: {exc}") from exc
 
     def _is_retryable(self, exc: BaseException) -> bool:
         """See module docstring's retry section: PyMySQL raises
@@ -757,9 +751,7 @@ class MySQLBackend(StorageBackend):
             cur.execute("SELECT GET_LOCK(%s, %s);", (name, timeout_seconds))
             got = cur.fetchone()[0]
         if got != 1:
-            raise StorageError(
-                "Timed out waiting for another migration to dedup to finish."
-            )
+            raise StorageError("Timed out waiting for another migration to dedup to finish.")
         # Locks are not transactional; this only ends the implicit transaction
         # that SELECT started, so the first read of `work` takes its snapshot
         # AFTER the lock is held.
@@ -1016,9 +1008,7 @@ class MySQLBackend(StorageBackend):
                 # batches take their blob row locks in one global order
                 # (no lock cycle, so no deadlock). The ids returned below
                 # stay in the caller's order.
-                for image_id, row in sorted(
-                    prepared, key=lambda pair: pair[1]["checksum_sha256"]
-                ):
+                for image_id, row in sorted(prepared, key=lambda pair: pair[1]["checksum_sha256"]):
                     cur.execute(
                         _DEDUP_UPSERT_BLOB,
                         (
@@ -1168,9 +1158,7 @@ class MySQLBackend(StorageBackend):
                 object_storage_key,
             ) = row
             if storage_backend == "object_storage":
-                data = self._fetch_tiered_bytes(
-                    object_storage_key, image_id=str(row_id)
-                )
+                data = self._fetch_tiered_bytes(object_storage_key, image_id=str(row_id))
             else:
                 data = bytes(data)
             results.append(
@@ -1191,9 +1179,7 @@ class MySQLBackend(StorageBackend):
         self, image_ids: list[str], *, connection: pymysql.connections.Connection | None
     ) -> list[StoredRecord]:
         placeholders = ",".join(["%s"] * len(image_ids))
-        sql = _DEDUP_SELECT_FULL.replace(
-            "WHERE r.id = %s", f"WHERE r.id IN ({placeholders})"
-        )
+        sql = _DEDUP_SELECT_FULL.replace("WHERE r.id = %s", f"WHERE r.id IN ({placeholders})")
 
         def work(conn):
             with conn.cursor() as cur:
@@ -1265,9 +1251,7 @@ class MySQLBackend(StorageBackend):
         blob via a join -- there is no tiering branch in dedup mode at
         all (see module docstring)."""
         if self._dedup:
-            return self._get_stream_dedup(
-                image_id, chunk_size=chunk_size, connection=connection
-            )
+            return self._get_stream_dedup(image_id, chunk_size=chunk_size, connection=connection)
 
         def info_work(conn):
             with conn.cursor() as cur:
@@ -1291,9 +1275,7 @@ class MySQLBackend(StorageBackend):
                     "it with the same bucket/credentials used to tier "
                     "this image."
                 )
-            return self._object_storage.download_stream(
-                object_storage_key, chunk_size=chunk_size
-            )
+            return self._object_storage.download_stream(object_storage_key, chunk_size=chunk_size)
 
         def generator() -> Iterator[bytes]:
             offset = 1  # SUBSTRING() is 1-indexed
@@ -1443,9 +1425,7 @@ class MySQLBackend(StorageBackend):
                     return False
                 key = str(image_id)
                 object_storage.upload(key, bytes(data), mime_type=mime_type)
-                cur.execute(
-                    _UPDATE_AFTER_TIERING, (object_storage.bucket, key, now, image_id)
-                )
+                cur.execute(_UPDATE_AFTER_TIERING, (object_storage.bucket, key, now, image_id))
                 return True
 
         try:
@@ -1453,9 +1433,7 @@ class MySQLBackend(StorageBackend):
         except StorageError:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise StorageError(
-                f"Failed to tier image to object storage: {exc}"
-            ) from exc
+            raise StorageError(f"Failed to tier image to object storage: {exc}") from exc
 
     # ---- delete -----------------------------------------------------------
 
@@ -1519,20 +1497,16 @@ class MySQLBackend(StorageBackend):
         def work(conn):
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT checksum_sha256 FROM zerobucket_image_refs "
-                    "WHERE id = %s FOR UPDATE;",
+                    "SELECT checksum_sha256 FROM zerobucket_image_refs WHERE id = %s FOR UPDATE;",
                     (image_id,),
                 )
                 row = cur.fetchone()
                 if row is None:
                     return False
                 checksum = row[0]
+                cur.execute("DELETE FROM zerobucket_image_refs WHERE id = %s;", (image_id,))
                 cur.execute(
-                    "DELETE FROM zerobucket_image_refs WHERE id = %s;", (image_id,)
-                )
-                cur.execute(
-                    "SELECT ref_count FROM zerobucket_blobs WHERE checksum_sha256 = %s "
-                    "FOR UPDATE;",
+                    "SELECT ref_count FROM zerobucket_blobs WHERE checksum_sha256 = %s FOR UPDATE;",
                     (checksum,),
                 )
                 new_ref_count = cur.fetchone()[0] - 1
@@ -1690,11 +1664,7 @@ class MySQLBackend(StorageBackend):
         don't exist yet. Works in classic and dedup mode. The on-disk size is
         an estimate: MySQL keeps table statistics that can lag behind."""
         dedup = self._dedup
-        need = (
-            ("zerobucket_image_refs", "zerobucket_blobs")
-            if dedup
-            else ("zerobucket_images",)
-        )
+        need = ("zerobucket_image_refs", "zerobucket_blobs") if dedup else ("zerobucket_images",)
         marks = ", ".join(["%s"] * len(need))
 
         def work(conn):
@@ -1732,9 +1702,7 @@ class MySQLBackend(StorageBackend):
                     f"SELECT {mime}, COUNT(*), COALESCE(SUM({size}), 0) {frm} "
                     f"GROUP BY {mime} ORDER BY COUNT(*) DESC, {mime};"
                 )
-                by_format = tuple(
-                    FormatStat(m, int(n), int(b)) for m, n, b in cur.fetchall()
-                )
+                by_format = tuple(FormatStat(m, int(n), int(b)) for m, n, b in cur.fetchall())
                 tiered = dedup_stats = None
                 if dedup:
                     cur.execute(
@@ -1812,9 +1780,7 @@ class MySQLBackend(StorageBackend):
             else "FROM zerobucket_images"
         )
         tier = "0" if dedup else "(storage_backend = 'object_storage')"
-        order = (
-            "ORDER BY RAND()" if sample is not None else f"ORDER BY {created}, {id_col}"
-        )
+        order = "ORDER BY RAND()" if sample is not None else f"ORDER BY {created}, {id_col}"
         cap = sample if sample is not None else limit
         sql = f"SELECT {id_col}, {tier} {frm}"
         if where:

@@ -96,9 +96,7 @@ def test_optimize_true_with_validator_raises_immediately(images):
         images.put(_fake_pdf(), validator=PDFValidator(), optimize=True)
 
 
-def test_put_pdf_with_connection_participates_in_transaction(
-    images, db_connection_factory
-):
+def test_put_pdf_with_connection_participates_in_transaction(images, db_connection_factory):
     """Mirrors test_transactions.py's image-focused tests exactly, but
     for a custom-validated PDF -- proving connection= atomicity works
     identically regardless of which validator produced the row."""

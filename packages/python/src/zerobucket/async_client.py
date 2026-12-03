@@ -315,18 +315,12 @@ class AsyncZeroBucket:
 
         if rows:
             try:
-                ids = await self._backend.put_many(
-                    rows, **self._conn_kwargs(connection)
-                )
+                ids = await self._backend.put_many(rows, **self._conn_kwargs(connection))
                 for idx, image_id in zip(indices, ids, strict=True):
-                    results[idx] = BatchPutResult(
-                        index=idx, image_id=image_id, error=None
-                    )
+                    results[idx] = BatchPutResult(index=idx, image_id=image_id, error=None)
             except Exception as exc:  # noqa: BLE001
                 for idx in indices:
-                    results[idx] = BatchPutResult(
-                        index=idx, image_id=None, error=str(exc)
-                    )
+                    results[idx] = BatchPutResult(index=idx, image_id=None, error=str(exc))
 
         return results  # type: ignore[return-value]
 
@@ -377,16 +371,12 @@ class AsyncZeroBucket:
         if self._before_get is not None:
             for i, image_id in enumerate(image_ids):
                 if not is_valid_id(image_id):
-                    results[i] = BatchGetResult(
-                        image_id=image_id, image=None, error="not found"
-                    )
+                    results[i] = BatchGetResult(image_id=image_id, image=None, error="not found")
                     continue
                 try:
                     allowed = await self._call_hook(self._before_get, image_id, context)
                 except Exception as exc:  # noqa: BLE001
-                    results[i] = BatchGetResult(
-                        image_id=image_id, image=None, error=str(exc)
-                    )
+                    results[i] = BatchGetResult(image_id=image_id, image=None, error=str(exc))
                     continue
                 if not allowed:
                     results[i] = BatchGetResult(
@@ -399,17 +389,13 @@ class AsyncZeroBucket:
 
         allowed_ids = [image_ids[i] for i in allowed_indices]
         if allowed_ids:
-            records = await self._backend.get_many(
-                allowed_ids, **self._conn_kwargs(connection)
-            )
+            records = await self._backend.get_many(allowed_ids, **self._conn_kwargs(connection))
             records_by_id = {record.id: record for record in records}
             for i in allowed_indices:
                 image_id = image_ids[i]
                 record = records_by_id.get(image_id)
                 if record is None:
-                    results[i] = BatchGetResult(
-                        image_id=image_id, image=None, error="not found"
-                    )
+                    results[i] = BatchGetResult(image_id=image_id, image=None, error="not found")
                 else:
                     results[i] = BatchGetResult(
                         image_id=image_id,
@@ -509,9 +495,7 @@ class AsyncZeroBucket:
         """Retrieve image metadata without pulling the (potentially large)
         bytes. context is passed to the before_get hook, as in get()."""
         await self._check_before_get(image_id, context)
-        record = await self._backend.get_metadata(
-            image_id, **self._conn_kwargs(connection)
-        )
+        record = await self._backend.get_metadata(image_id, **self._conn_kwargs(connection))
         if record is None:
             raise ImageNotFoundError(image_id)
         return ImageMetadata(
@@ -543,9 +527,7 @@ class AsyncZeroBucket:
             await self._backend.delete_many(image_ids, **self._conn_kwargs(connection))
         )
         return [
-            BatchDeleteResult(
-                image_id=image_id, deleted=image_id in deleted_ids, error=None
-            )
+            BatchDeleteResult(image_id=image_id, deleted=image_id in deleted_ids, error=None)
             for image_id in image_ids
         ]
 
