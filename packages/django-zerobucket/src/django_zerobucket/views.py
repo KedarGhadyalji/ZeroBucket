@@ -115,14 +115,17 @@ class ServeImageView(View):
         round trips, not two full-image reads -- but it is two, not
         one, and get_stream()'s public API doesn't currently offer a
         way to skip its internal check when the caller already knows
-        the row exists."""
+        the row exists. If the image is deleted between the two calls the
+        answer is a 404, not a 500."""
         client = self.storage._client  # noqa: SLF001 -- same package, deliberate reuse
         try:
             metadata = client.metadata(image_id)
+            # get_stream() checks existence eagerly, so an image deleted between the two
+            # calls raises here: a 404, not a 500 (same as the async view).
+            stream = client.get_stream(image_id)
         except ImageNotFoundError:
             return HttpResponseNotFound()
 
-        stream = client.get_stream(image_id)
         response = StreamingHttpResponse(stream, content_type=metadata.mime_type)
         _apply_image_headers(response, metadata)
         return response
