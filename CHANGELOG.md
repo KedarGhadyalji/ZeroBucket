@@ -44,6 +44,24 @@ Faster PostgreSQL reads, sync and async: about 3x for large images. No API chang
   apply on the PostgreSQL leg). The PostgreSQL tests also pass on Python 3.10 and with psycopg 3.1.0, the minimum the package declares.
   Removing `binary=True` from each of the six call sites in turn made tests fail every time.
 
+## django-zerobucket [0.3.1] - 2026-12-02
+
+A small fix to the sync serving view. No API change.
+
+### Fixed
+
+- **`ServeImageView` now answers 404, not 500, when an image is deleted between its two lookups.** The view reads the metadata first and
+  then calls `get_stream()`, which checks existence eagerly. Only the first call was inside the `try`, so a delete landing between them
+  raised an uncaught `ImageNotFoundError`. `AsyncServeImageView` already handled this; the two views now behave the same. A new test makes
+  `get_stream()` raise after `metadata()` succeeds and expects a 404.
+
+### Repo and CI (no effect on the packages)
+
+- The PyPI publish workflow now passes `skip-existing: true`, so re-running it after a partial upload skips files PyPI already has
+  instead of failing on them. (The npm workflow already handled this.)
+- Added `.gitattributes` (`* text=auto eol=lf`) so files keep LF line endings. The published Python 0.35.0 wheel had Windows (CRLF) line
+  endings because it was built from a Windows checkout.
+
 ## django-zerobucket [0.3.0] - 2026-11-21
 
 Operations: opt-in image cleanup and an admin action to tier images. Tiering-aware URLs are not in this release (see the end).
