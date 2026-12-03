@@ -67,6 +67,10 @@ jobs:
         working-directory: packages/python
         run: ruff check src/ tests/
 
+      - name: Check formatting
+        working-directory: packages/python
+        run: ruff format --check src/ tests/
+
       - name: Run tests
         working-directory: packages/python
         env:
@@ -380,6 +384,10 @@ jobs:
       - name: Lint
         working-directory: packages/django-zerobucket
         run: ruff check src/ tests/
+
+      - name: Check formatting
+        working-directory: packages/django-zerobucket
+        run: ruff format --check src/ tests/
 
       - name: Test
         working-directory: packages/django-zerobucket

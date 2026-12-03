@@ -65,6 +65,8 @@ automatically (and `.env.local`, and the same two files inside `packages/typescr
 
 - `pytest` passes, including integration tests against a real Postgres
 - `ruff check src/ tests/` is clean
+- `ruff format --check src/ tests/` is clean (run `ruff format src/ tests/` to fix it; the Python packages pin ruff to one
+  minor version in their `dev` extra, so run `pip install -e ".[dev]"` after pulling if the formatter disagrees with CI)
 - New behavior has a test; bug fixes have a regression test
 - No claims of performance or storage savings without numbers in
   `benchmarks/RESULTS.md` to back them
