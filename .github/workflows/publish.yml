@@ -44,3 +44,7 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # Re-running the workflow after a partial upload (e.g. the wheel went up but the
+          # sdist failed) skips files PyPI already has instead of failing on them.
+          skip-existing: true

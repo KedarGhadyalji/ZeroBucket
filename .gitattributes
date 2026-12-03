@@ -1,0 +1,2 @@
+# Keep LF line endings in the repo and in built wheels/sdists, even for Windows checkouts.
+* text=auto eol=lf
