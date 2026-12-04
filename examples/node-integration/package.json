@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Runnable full-stack example for the zerobucket npm package: transactional uploads, ETag/Range serving, access control.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "start": "tsx src/main.ts",

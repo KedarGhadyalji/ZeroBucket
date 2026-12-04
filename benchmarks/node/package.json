@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Benchmarks for the zerobucket npm package: put/get latency, memory, event-loop impact and compression quality.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "bench": "tsx --expose-gc src/run.ts",

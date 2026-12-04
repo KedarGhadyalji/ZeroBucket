@@ -30,7 +30,7 @@ if you pinned an older one, upgrade with `npm install sharp@latest`.
 `mysql2` must be **3.23.1 or newer** for the same reason: every earlier release has a published advisory (the oldest range
 includes critical ones), and 3.23.1 is the first that `npm audit` reports clean.
 For [object-storage tiering](#object-storage-tiering) also install `@aws-sdk/client-s3` (optional; loaded only when used).
-Requires Node 20+ (SQLite needs Node 22+, see below). Ships ESM and CommonJS with full types.
+Requires Node 22+. Ships ESM and CommonJS with full types.
 
 ## Quick start
 
@@ -303,9 +303,13 @@ How it behaves in Node, and why:
   are atomic whether or not you have an open transaction.
 - **Streaming** uses ranged `substr()` reads, so a delete mid-stream raises `StorageError` (like Postgres). SQLite still
   reads the whole blob per chunk, in native memory: this bounds Node-side memory only.
-- **Node 22+ for SQLite.** `better-sqlite3` 13 requires Node 22 or newer and crashes on older versions. It ships its Windows,
-  macOS and Linux binaries inside the npm package, so no compiler or Visual Studio is needed. Postgres users can stay on Node 20.
-  (`better-sqlite3` 12 declares Node 20 support, but it is untested here.)
+- **Node 22+.** `better-sqlite3` 13 requires Node 22 or newer and crashes on older versions. It ships its Windows,
+  macOS and Linux binaries inside the npm package, so no compiler or Visual Studio is needed. Node 20 reached end of life on
+  30 April 2026 and is no longer supported (0.13.0 and later); 0.12.1 is the last release that declares Node 20.
+- **Installing from a lockfile: use `npm ci --ignore-scripts`.** A plain `npm install better-sqlite3` needs no compiler, but when
+  npm installs from a lockfile (`npm ci`) it ignores the package's "no build needed" flag and runs `node-gyp rebuild` anyway. That
+  needs Visual Studio on Windows, or `python3`, `make` and `g++` on Linux (a slim Docker image has none of them), and fails
+  without them. `--ignore-scripts` is safe here: `better-sqlite3` and `sharp` ship prebuilt binaries and need no install script.
 - `migrateClassicToDedup()` works on SQLite (since 0.11.0): one `BEGIN IMMEDIATE` transaction, so it is all-or-nothing, and it
   holds SQLite's single write lock for the whole copy, so other writers to the file wait until it finishes (readers do not).
 
@@ -546,13 +550,13 @@ memory, event-loop impact, throughput, and the before and after of each release)
   produce HEIC.
 - **SQLite allows one writer at a time**; lock waits are async and never block the event loop, but write-heavy
   workloads belong on PostgreSQL or MySQL/MariaDB.
-- **Tested versions:** CI runs PostgreSQL 16, MariaDB 10.11 and MySQL 8.0 on Node 20, 22 and 24, and the SQLite and
+- **Tested versions:** CI runs PostgreSQL 16, MariaDB 10.11 and MySQL 8.0 on Node 22 and 24, and the SQLite and
   filesystem tests on Windows (GitHub's Windows runners cannot run database servers, so PostgreSQL, MySQL and S3 are not
   tested there). Other versions are expected to behave the same but have not been run.
 
 ## Runtime notes
 
-Node 20+ for Postgres and MySQL/MariaDB, Node 22+ for SQLite.
+Node 22 or newer.
 
 **Bun and Deno are tested** (from 0.12.1; Bun 1.4.4 and Deno 2.9.6, on Linux). On each of them, the entire test suite
 (440 tests: PostgreSQL 16, MariaDB 10.11, SQLite, S3 tiering, HEIC, the CLI and the HTTP handler) passes, and so does

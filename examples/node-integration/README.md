@@ -19,7 +19,7 @@ has the framework snippets).
 
 ## Run it
 
-You need Node 20 or newer and a PostgreSQL database you can write to.
+You need Node 22 or newer and a PostgreSQL database you can write to.
 
 ```bash
 cd examples/node-integration
