@@ -469,8 +469,13 @@ automatic retry/backoff (since 0.27.0), and `dedup=True` and
 
 ```bash
 pip install zerobucket[mysql]          # sync
-pip install zerobucket[mysql-async]    # + async (also needs zerobucket[mysql])
+pip install zerobucket[mysql-async]    # async (add zerobucket[mysql] too if you also use the sync backend)
 ```
+
+**MySQL 8.0 and its default login.** A MySQL 8.0 user is created with `caching_sha2_password`, and on a connection without TLS
+both drivers (PyMySQL for the sync backend, asyncmy for the async one) need the `cryptography` package for it. Without it,
+connecting fails with `'cryptography' package is required for sha256_password or caching_sha2_password auth methods`. Fix it with
+`pip install cryptography`, or create the user `WITH mysql_native_password`. MariaDB and `mysql_native_password` users never need it.
 
 ```python
 from zerobucket import ZeroBucket, MySQLBackend
@@ -525,7 +530,7 @@ UPDATE` immediately before the statement that follows, inside one
 - **Pooling comes from different places on each side, and neither
   gives you `pool_timeout` for free.** PyMySQL ships no pool (unlike
   psycopg), so sync `MySQLBackend` uses DBUtils' `PooledDB`
-  (installed with `zerobucket[mysql]`); aiomysql ships its own, so
+  (installed with `zerobucket[mysql]`); asyncmy ships its own, so
   `AsyncMySQLBackend` needs nothing extra. Neither library has an
   acquire timeout: DBUtils blocks forever or fails instantly, with
   nothing between. `pool_timeout` is therefore this library's own
@@ -568,20 +573,15 @@ DUPLICATE KEY UPDATE ref_count = ref_count + 1` (not Postgres's/
   threads upserting the same checksum producing `ref_count == 20`
   exactly, not assumed correct just because the syntax is InnoDB's
   documented UPSERT form.
-- **`AsyncMySQLBackend` uses `aiomysql`, not `asyncmy`** -- pure
-  Python (consistent with PyMySQL being chosen over mysqlclient for
-  the sync side), but a library that has not kept pace with PyMySQL, with a real
-  version-compatibility landmine: aiomysql 0.3.2 (October 2025, still the latest)
-  imports internal PyMySQL names that PyMySQL 1.2.x has removed/poisoned.
-  Re-checked against PyMySQL 1.2.4 in November 2026: unchanged. Since 0.33.1
-  an incompatible pair fails at start-up with a message naming the cause,
-  not at the first upload. The
-  `zerobucket[mysql-async]` extra pins `PyMySQL<1.2.0` explicitly to
-  work around this -- confirmed necessary by hitting two different
-  failure modes while narrowing the correct version boundary, not
-  guessed at from a changelog. Since 0.30.0 `AsyncMySQLBackend` accepts
-  `object_storage=`, so it can read tiered images; without it, reading
-  one raises a clear `StorageError` that says what is missing.
+- **`AsyncMySQLBackend` uses `asyncmy` (since 0.37.0; it used `aiomysql` before).** aiomysql has not kept pace with PyMySQL:
+  aiomysql 0.3.2 (October 2025, still its latest release) imports internal PyMySQL names that PyMySQL 1.2.x removed or
+  poisoned, so with PyMySQL 1.2.x every upload failed (re-checked against PyMySQL 1.2.4 in November 2026). That forced a
+  `PyMySQL<1.2.0` pin on the async extra. asyncmy implements the protocol itself and depends on nothing, so the pin is gone, and
+  `pip install zerobucket[mysql-async]` no longer needs PyMySQL at all. It is a compiled extension, which is why it was passed
+  over originally, but it now ships prebuilt wheels for CPython 3.10 to 3.15 on Windows, macOS (Intel and Apple silicon) and
+  Linux (glibc and musl, x86_64 and aarch64), so installing it needs no compiler. Since 0.30.0 `AsyncMySQLBackend` accepts
+  `object_storage=`, so it can read tiered images; without it, reading one raises a clear `StorageError` that says what is
+  missing.
 
 ### Serving from a web API
 
@@ -862,8 +862,8 @@ async with await psycopg.AsyncConnection.connect(DATABASE_URL) as conn:
 Per database:
 
 - **PostgreSQL**: a `psycopg.AsyncConnection` (autocommit off, the default).
-- **MySQL/MariaDB**: an `aiomysql.Connection` opened with `autocommit=False`
-  (aiomysql's default); with autocommit on, every statement commits at once and
+- **MySQL/MariaDB**: an `asyncmy.Connection` opened with `autocommit=False`
+  (asyncmy's default); with autocommit on, every statement commits at once and
   there is no transaction to take part in.
 - **SQLite**: an `aiosqlite.Connection`. SQLite allows one writer at a time, so
   while your connection holds an open write transaction, every other writer

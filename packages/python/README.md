@@ -254,11 +254,15 @@ image_id = images.put("photo.jpg")
 ```
 
 ```python
-from zerobucket import AsyncZeroBucket, AsyncMySQLBackend  # pip install zerobucket[mysql,mysql-async]
+from zerobucket import AsyncZeroBucket, AsyncMySQLBackend  # pip install zerobucket[mysql-async]
 
 images = AsyncZeroBucket(backend=AsyncMySQLBackend("mysql://user:pass@localhost:3306/mydb"))
 image_id = await images.put("photo.jpg")
 ```
+
+MySQL 8.0 users are created with `caching_sha2_password`, which on a connection without TLS needs the `cryptography` package
+(`pip install cryptography`) with either driver; MariaDB and `mysql_native_password` users do not. Without it, connecting fails
+with a message that names the package.
 
 Core CRUD, `get_stream()` (ranged `SUBSTRING()` queries),
 `tier_to_object_storage()` (`object_storage=`, also needs
@@ -272,11 +276,11 @@ with `PostgresBackend`. `AsyncMySQLBackend` matches
 streaming + pooling, classic mode only, deliberately no retry/metrics
 -- `AsyncPostgresBackend` doesn't have those either). The sync pool is
 DBUtils' (PyMySQL has none; installed with `zerobucket[mysql]`), the
-async pool is aiomysql's own; `pool_timeout` is this library's own
+async pool is asyncmy's own; `pool_timeout` is this library's own
 bounded wait since neither pool has one, and DBUtils' silent
 statement-retry is disabled because it would half-apply
 multi-statement transactions. Retry classification is simpler than
-Postgres's for a genuine reason: PyMySQL bundles connection loss,
+Postgres's for a genuine reason: PyMySQL and asyncmy both bundle connection loss,
 lock-wait-timeout, and deadlock all under one `OperationalError` class
 (verified empirically), so one `isinstance` check suffices where
 Postgres needs two. No
@@ -289,11 +293,9 @@ tiering one image never blocks writes to any other row (SQLite has to
 lock the whole database file for the same guarantee). Dedup mode's
 blob upsert uses MySQL's `ON DUPLICATE KEY UPDATE` (not Postgres's/
 SQLite's `ON CONFLICT`) -- verified atomic under 20 concurrent
-threads, not just assumed. `AsyncMySQLBackend` uses `aiomysql`, pinned
-against `PyMySQL<1.2.0` in the `zerobucket[mysql-async]` extra to work
-around a real, verified incompatibility between aiomysql 0.3.2 and
-newer PyMySQL releases -- see the full explanation for
-what was actually hit and how it was root-caused. See the
+threads, not just assumed. `AsyncMySQLBackend` uses `asyncmy` (since 0.37.0): aiomysql broke
+with PyMySQL 1.2.x and forced a `PyMySQL<1.2.0` pin, which asyncmy, with
+its own protocol code, does not need. See the
 [full explanation](https://github.com/KedarGhadyalji/ZeroBucket#mysql-support)
 on GitHub for every verified design divergence.
 
