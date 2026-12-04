@@ -6,6 +6,33 @@ with which one they apply to. The core `zerobucket` package's version
 history continues below unbroken; `django-zerobucket` starts its own
 version sequence from 0.1.0.
 
+## npm `zerobucket` [0.13.0] - 2026-12-04
+
+**Node 20 is no longer supported: the package now requires Node 22 or newer.** Node 20 reached end of life on 30 April 2026, and the
+test runner this package uses, vitest 5, needs Node 22.12 or newer, so CI can no longer test on it. The library code is unchanged:
+the fix to make was to say plainly what is supported and test only that. If you must stay on Node 20, stay on 0.12.1.
+
+### Breaking
+
+- **`engines.node` is `>=22`** (it was `>=20`). npm warns on install under Node 20 (and refuses, if `engine-strict` is set).
+  Nothing else in the public API changed.
+
+### Changed
+
+- **The published `dist/` is built for Node 22** (`target: "node22"` instead of `"node20"`). Same library code; only the compile
+  target changed.
+- **Development tooling: vitest 2 to 5.** vitest 5 no longer bundles Vite, so `vite` 8 is now an explicit dev dependency. The test
+  results are identical on Node 22, Bun 1.4.4 and Deno 2.9.6 (240 passed, 167 skipped without the PostgreSQL and S3 services,
+  on both the old and new vitest). `npm audit` on the development tree went from 6 findings to 1 low-severity one (`esbuild`'s
+  development server on Windows, which this package does not run; `tsup` still pins that `esbuild` line).
+- **CI tests Node 22 and 24** (Node 20 removed from the matrix). The test setup no longer needs its Node 20 special cases:
+  the SQLite tests always run, and the config that excluded them on older Node is gone.
+- README, the node-integration example and the Node benchmark now say Node 22+.
+- **README: how to install `better-sqlite3` from a lockfile.** `npm ci` runs `node-gyp rebuild` on it even though it ships
+  prebuilt binaries (npm ignores the package's "no build needed" flag when it installs from a lockfile), which fails on a machine
+  without a C++ toolchain, such as Windows without Visual Studio or a slim Docker image. The README now says to use
+  `npm ci --ignore-scripts`. A plain `npm install` was never affected.
+
 ## Python `zerobucket` [0.36.0] - 2026-11-22
 
 Faster PostgreSQL reads, sync and async: about 3x for large images. No API change and the same bytes and values come back.
