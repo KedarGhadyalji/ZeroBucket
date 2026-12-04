@@ -1,6 +1,6 @@
 {
   "name": "zerobucket",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Database-native image storage for Node.js. Your database. Your images. Zero buckets.",
   "license": "MIT",
   "author": "Kedar Ghadyalji",
@@ -34,7 +34,7 @@
   ],
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "sideEffects": false,
   "files": [
@@ -120,6 +120,7 @@
     "tsup": "^8.3.0",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
-    "vitest": "^2.1.0"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

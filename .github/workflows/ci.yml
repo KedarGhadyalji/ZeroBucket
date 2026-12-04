@@ -126,7 +126,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [20, 22, 24]
+        node-version: [22, 24]
         mysql-image: ["mariadb:10.11"]
         include:
           - node-version: 22

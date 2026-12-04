@@ -15,7 +15,7 @@ export default defineConfig([
     format: ["esm", "cjs"],
     dts: true,
     clean: false, // dist/ is removed by the `build` script, so the parallel builds below cannot delete each other's output
-    target: "node20",
+    target: "node22",
     sourcemap: true,
     shims: true, // heic.ts uses import.meta.url (to locate libheif-js); this provides it in the CJS build
     external,
@@ -26,7 +26,7 @@ export default defineConfig([
     format: ["esm"],
     dts: false,
     clean: false,
-    target: "node20",
+    target: "node22",
     sourcemap: false,
     banner: { js: "#!/usr/bin/env node" },
     external,
