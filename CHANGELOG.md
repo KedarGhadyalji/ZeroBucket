@@ -6,6 +6,55 @@ with which one they apply to. The core `zerobucket` package's version
 history continues below unbroken; `django-zerobucket` starts its own
 version sequence from 0.1.0.
 
+## Python `zerobucket` [0.37.0] - 2026-12-04
+
+**`AsyncMySQLBackend` now uses `asyncmy` instead of `aiomysql`, and the `PyMySQL<1.2.0` pin is gone.** aiomysql 0.3.2 (still its latest
+release) imports internal PyMySQL names that PyMySQL 1.2 removed or poisoned, so with PyMySQL 1.2.x every upload failed. That forced a
+pin on the async extra that could never be lifted, because aiomysql has not moved. asyncmy implements the MySQL protocol itself and
+depends on nothing, so no PyMySQL release can break it. The public API of `AsyncMySQLBackend` and `AsyncZeroBucket` is unchanged.
+
+### Changed
+
+- **Breaking: `zerobucket[mysql-async]` installs `asyncmy`, not `aiomysql`.** Run `pip install -U "zerobucket[mysql-async]"`. If you
+  installed aiomysql by hand, install asyncmy instead (`pip install asyncmy`): the backend tells you so the first time it is used.
+- **Breaking: a connection you pass as `connection=` must be an `asyncmy.Connection`** opened with `autocommit=False` (asyncmy's
+  default), not an `aiomysql.Connection`. Nothing else about `connection=` changed.
+- **Breaking, if you catch driver errors from the backend itself:** asyncmy raises its own exception classes (`asyncmy.errors`), not
+  PyMySQL's (`pymysql.err`), which aiomysql re-exported. Errors that come back through `AsyncZeroBucket` as `StorageError` are the
+  same as before. The retry rules are unchanged: connection loss, lock-wait timeout (1205) and deadlock (1213) are retried;
+  integrity, programming and data errors are not.
+- **`pip install zerobucket[mysql-async]` is now enough for the async backend.** It no longer needs `zerobucket[mysql]` (PyMySQL and
+  DBUtils); add that extra only if you also use the sync `MySQLBackend`. Checked in a clean environment with neither installed.
+- asyncmy is a compiled extension, which is why it was passed over originally. It now ships prebuilt wheels for CPython 3.10 to 3.15 on
+  Windows, macOS (Intel and Apple silicon) and Linux (glibc and musl, x86_64 and aarch64), so installing it needs no compiler. The
+  extra asks for `asyncmy>=0.2.18,<0.3`.
+- The async pool now replaces a connection that has been idle for more than an hour (asyncmy's `pool_recycle`, 3600 s). aiomysql never did.
+- **README: MySQL 8.0's default login needs `cryptography`.** `caching_sha2_password` on a connection without TLS needs the
+  `cryptography` package, with asyncmy exactly as with PyMySQL and aiomysql before it (checked against MySQL 8.0.46: the error is
+  `'cryptography' package is required for sha256_password or caching_sha2_password auth methods`; installing it, or using a
+  `mysql_native_password` user, fixes it). Nothing new, but it was not documented, and MySQL 8.0 users will hit it.
+- The development extra no longer caps PyMySQL (`PyMySQL>=1.1`): the cap only existed for aiomysql. The sync `MySQLBackend` was checked
+  against PyMySQL 1.2.4.
+- Removed the start-up check for an incompatible aiomysql and PyMySQL pair (`_pymysql_breaks_aiomysql()`) and its four tests: there is
+  nothing left to check.
+
+### Added
+
+- A test that uploads and reads back an image through `AsyncMySQLBackend` while `pymysql.converters` is replaced by the same poison-pill
+  strings that broke aiomysql, so the original failure is covered directly. A test that asyncmy does not import PyMySQL (in a fresh
+  interpreter), and one for the start-up message when asyncmy is missing.
+
+### Verified
+
+- Against MariaDB 10.11, with PyMySQL 1.2.4 installed and aiomysql not installed: every MySQL test passes (272 passed with an S3 server
+  for the tiering tests), and the rest of the suite passes.
+- With real failures, not only injected ones: killing the connection on the server while a query is running raises
+  `asyncmy.errors.OperationalError` (2013), which is retried and succeeds, with `retry_count` 1 in the metrics event; an idle pooled
+  connection killed on the server is replaced silently; a syntax error is not retried.
+- Against MySQL 8.0.46 with its default `caching_sha2_password` login: every MySQL test passes (246 passed), including the real
+  lock-wait retry test.
+- Not run here: Windows, which CI covers.
+
 ## npm `zerobucket` [0.13.0] - 2026-12-04
 
 **Node 20 is no longer supported: the package now requires Node 22 or newer.** Node 20 reached end of life on 30 April 2026, and the
