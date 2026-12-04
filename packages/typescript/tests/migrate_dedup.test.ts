@@ -1,8 +1,7 @@
 /**
  * migrateClassicToDedup() on SQLite and MySQL/MariaDB (0.11.0), with PostgreSQL alongside for parity.
  *
- * The same scenarios run against every database that is available: SQLite needs nothing (Node >= 22
- * here, like the CLI tests), PostgreSQL needs ZEROBUCKET_TEST_DATABASE_URL, MySQL/MariaDB needs
+ * The same scenarios run against every database that is available: SQLite needs nothing, PostgreSQL needs ZEROBUCKET_TEST_DATABASE_URL, MySQL/MariaDB needs
  * ZEROBUCKET_TEST_MYSQL_URL. A kind that is not configured is skipped, not failed.
  */
 import { randomUUID } from "node:crypto";
@@ -21,13 +20,12 @@ import {
 import { DATABASE_URL, makeImage } from "./helpers.js";
 
 const MYSQL_URL = process.env.ZEROBUCKET_TEST_MYSQL_URL;
-const nodeMajor = Number(process.versions.node.split(".")[0]);
 
 type Kind = "postgres" | "sqlite" | "mysql";
 const kinds: Kind[] = [
   ...(DATABASE_URL ? (["postgres"] as const) : []),
   ...(MYSQL_URL ? (["mysql"] as const) : []),
-  ...(nodeMajor >= 22 ? (["sqlite"] as const) : []),
+  "sqlite",
 ];
 
 // A fixed timestamp, written in each database's own text format, with microseconds (a JS Date would lose them).

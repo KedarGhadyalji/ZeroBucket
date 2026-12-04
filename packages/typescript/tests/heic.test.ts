@@ -24,7 +24,6 @@ const small = fixture("small.heic"); // 160x120
 const tall = fixture("tall.heic"); //   90x160
 const large = fixture("large_smooth.heic"); // 4000x3000 (12 MP), 12 KB on disk
 const MAX = 8 * 1024 * 1024;
-const nodeMajor = Number(process.versions.node.split(".")[0]);
 
 afterEach(() => _testing.setResolver(undefined)); // never leak a test's resolver override into the next test
 
@@ -384,7 +383,7 @@ describe.skipIf(!DATABASE_URL)("HEIC through ZeroBucket (Postgres)", () => {
   });
 });
 
-describe.skipIf(nodeMajor < 22)("HEIC through ZeroBucket (SQLite)", () => {
+describe("HEIC through ZeroBucket (SQLite)", () => {
   it("round-trips HEIC bytes unchanged", async () => {
     const zb = new ZeroBucket({ sqlite: ":memory:" });
     const id = await zb.put(tall);

@@ -20,7 +20,6 @@ import { nodeBinary } from "./support/nodeBinary.js";
 
 const ENDPOINT = process.env.ZEROBUCKET_TEST_S3_ENDPOINT;
 const MYSQL_URL = process.env.ZEROBUCKET_TEST_MYSQL_URL;
-const nodeMajor = Number(process.versions.node.split(".")[0]);
 const num = (n: number) => n.toLocaleString("en-US");
 const version = JSON.parse(readFileSync("package.json", "utf8"))
   .version as string;
@@ -141,7 +140,7 @@ type Kind = "postgres" | "sqlite" | "mysql";
 const kinds: Kind[] = [
   ...(DATABASE_URL ? (["postgres"] as const) : []),
   ...(MYSQL_URL ? (["mysql"] as const) : []),
-  ...(nodeMajor >= 22 ? (["sqlite"] as const) : []),
+  "sqlite",
 ];
 
 for (const kind of kinds) {
@@ -805,28 +804,26 @@ describe("the real executable", () => {
     expect(bad.code).toBe(2);
     expect(bad.err).toMatch(/no database provided/);
     expect(bad.out).toBe("");
-    if (nodeMajor >= 22) {
-      const path = join(dir, "e2e.db");
-      expect((await runBin(["init", "--sqlite", path])).code).toBe(0);
-      expect(readdirSync(dir)).toContain("e2e.db");
-      const zb = new ZeroBucket({ sqlite: path });
-      const id = await zb.put(await makeImage("png", 40, 40, { seed: 77 }));
-      await zb.close();
-      expect((await runBin(["verify", "--sqlite", path])).code).toBe(0);
-      const Database = (await import("better-sqlite3")).default;
-      const db = new Database(path);
-      const row = db
-        .prepare("SELECT data FROM zerobucket_images WHERE id = ?")
-        .get(id) as { data: Buffer };
-      row.data[10] = 255 - row.data[10]!;
-      db.prepare("UPDATE zerobucket_images SET data = ? WHERE id = ?").run(
-        row.data,
-        id,
-      );
-      db.close();
-      const failed = await runBin(["verify", "--sqlite", path]);
-      expect(failed.code).toBe(1); // a scripted `zerobucket verify && deploy` must stop here
-      expect(failed.out).toContain(id);
-    }
+    const path = join(dir, "e2e.db");
+    expect((await runBin(["init", "--sqlite", path])).code).toBe(0);
+    expect(readdirSync(dir)).toContain("e2e.db");
+    const zb = new ZeroBucket({ sqlite: path });
+    const id = await zb.put(await makeImage("png", 40, 40, { seed: 77 }));
+    await zb.close();
+    expect((await runBin(["verify", "--sqlite", path])).code).toBe(0);
+    const Database = (await import("better-sqlite3")).default;
+    const db = new Database(path);
+    const row = db
+      .prepare("SELECT data FROM zerobucket_images WHERE id = ?")
+      .get(id) as { data: Buffer };
+    row.data[10] = 255 - row.data[10]!;
+    db.prepare("UPDATE zerobucket_images SET data = ? WHERE id = ?").run(
+      row.data,
+      id,
+    );
+    db.close();
+    const failed = await runBin(["verify", "--sqlite", path]);
+    expect(failed.code).toBe(1); // a scripted `zerobucket verify && deploy` must stop here
+    expect(failed.out).toContain(id);
   }, 60_000);
 });
