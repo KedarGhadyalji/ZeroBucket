@@ -8,7 +8,7 @@ does. Every method accepts an optional `connection` (0.33.0), exactly as the
 sync interface does: None (the default) means "use your own pool/connection,
 commit on your own, retry transient failures"; an open async connection of
 the driver this adapter uses (a psycopg AsyncConnection, an aiosqlite
-Connection or an aiomysql Connection) means "run on THAT connection, never
+Connection or an asyncmy Connection) means "run on THAT connection, never
 commit, never retry" -- the caller owns the transaction. AsyncZeroBucket only
 passes `connection=` when the caller gave one, so a custom backend that does
 not support it keeps working until someone asks it to.

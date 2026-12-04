@@ -1,4 +1,4 @@
-"""Async MySQL/MariaDB storage adapter, using `aiomysql`.
+"""Async MySQL/MariaDB storage adapter, using `asyncmy`.
 
 PHASE 4 of MySQL's multi-phase build (see mysql.py's own module
 docstring for phases 1-3: core CRUD, streaming + tiering, dedup mode).
@@ -18,57 +18,28 @@ names as the sync `MySQLBackend`. See `_run()` for exactly what is
 retried and why a retry always runs the WHOLE logical operation again
 on a fresh connection, never one statement.
 
-DRIVER CHOICE, stated directly: **aiomysql, not asyncmy**. asyncmy is
-faster (Cython-accelerated) but ships as a COMPILED extension -- that
-would break this project's consistent "no compiled dependency" choice
-for every optional extra so far (PyMySQL itself was chosen over
-mysqlclient for exactly this reason; aiosqlite and boto3 are both pure
-Python too). aiomysql is pure Python, built directly on top of
-PyMySQL's own protocol implementation -- confirmed directly, not
-assumed: `pip show aiomysql` lists `PyMySQL` as its only dependency,
-already required by the sync adapter, so this is zero new transitive
-dependencies beyond aiomysql itself. aiomysql is the same KIND of
-"asyncio wrapper around a synchronous-style driver's protocol" that
-aiosqlite is for SQLite -- not psycopg3's situation, which ships a
-genuinely native dual-mode driver needing no wrapper at all. Installed
-via the `zerobucket[mysql-async]` optional extra, not bundled into
-plain `zerobucket[mysql]` -- same reasoning as `sqlite-async` being
-separate from the base SQLite support: the sync MySQLBackend must
-never require this.
+DRIVER CHOICE, stated directly: **asyncmy** (since 0.37.0; through 0.36.0 this
+adapter used aiomysql). The reason for the change is a verified incompatibility, not
+taste: aiomysql 0.3.2 (its latest release, October 2025) imports internal names from
+`pymysql.converters` that PyMySQL 1.2 removed (1.2.1) or replaced with a poison-pill
+string (1.2.2+), so with PyMySQL 1.2.x every query that sends bytes -- every image
+upload -- fails. That forced a `PyMySQL<1.2.0` pin on the async extra, for good, because
+aiomysql has not moved. asyncmy implements the MySQL protocol itself and depends on
+nothing, so it cannot be broken by a PyMySQL release and the pin is gone.
 
-**A REAL, VERIFIED VERSION-COMPATIBILITY BUG, caught by actually
-running this against a real database, not assumed safe from aiomysql's
-description alone**: aiomysql 0.3.2 (its latest release, October 2025,
-which still has not caught up with PyMySQL) imports `escape_dict`,
-`escape_bytes_prefixed`, and related helpers directly from
-`pymysql.converters` -- internal names that were never public API and
-that PyMySQL has been actively removing/repurposing: **PyMySQL 1.2.1
-removed `escape_dict` outright** (aiomysql fails immediately with
-`ImportError: cannot import name 'escape_dict'` the moment `import
-aiomysql` runs), and **PyMySQL 1.2.2+ replaced it with a loud
-poison-pill string**, `escape_dict = escape_bytes_prefixed = "DO NOT
-IMPORT THIS!!!"`, specifically to catch this kind of internal-API
-misuse (aiomysql then fails later, on the first `bytes`-binding query,
-with `TypeError: 'str' object is not callable`). Both failure modes
-were hit directly while building this, not assumed from reading
-aiomysql's source: the first real test run against PyMySQL 1.2.3
-failed with the TypeError; tightening the version pin to what seemed
-like the obvious boundary (`<1.2.2`) then resolved to 1.2.1 in a fresh
-install and hit the DIFFERENT ImportError instead -- both were root
--caused by inspecting `pymysql.converters` directly across versions
-1.1.1 through 1.2.3, not guessed at from either error message alone.
-Fix: the `zerobucket[mysql-async]` extra pins `PyMySQL<1.2.0`
-explicitly (aiomysql itself declares no useful upper bound, and
-`<1.2.2` alone isn't tight enough -- see above). `pip install
-"zerobucket[mysql,mysql-async]"` together resolves to a PyMySQL version
-satisfying both `>=1.1` and `<1.2.0` -- a real, stable, previous minor
-release, not an ancient one. Re-checked against PyMySQL 1.2.4 (November 2026):
-unchanged -- the bytes-binding query still fails -- so the pin stays. Since 0.33.1 an
-incompatible pair now fails at start-up
-with a message that names the problem, instead of at the first upload (see
-`_pymysql_breaks_aiomysql()`). Confirmed working end to end afterward,
-from a genuinely fresh venv install of the built wheel, against real
-MariaDB.
+asyncmy used to be rejected here because it is a compiled (Cython) extension, against
+this project's "no compiled dependency" choice for optional extras. What changed is that
+it now ships prebuilt wheels for CPython 3.10 to 3.15 on Windows, macOS (Intel and Apple
+silicon) and Linux (glibc and musl, x86_64 and aarch64), so installing it needs no
+compiler, in the same way Pillow, which this package already requires, does not.
+Installed via the `zerobucket[mysql-async]` optional extra, not bundled into plain
+`zerobucket[mysql]`: the sync MySQLBackend must never require this.
+
+Differences from aiomysql that matter here, each checked against real MariaDB: asyncmy
+raises its own exception classes (`asyncmy.errors`), not PyMySQL's, so the retry
+classification in `_is_retryable()` uses those; `connect()`/`create_pool()` take
+`database=` (aiomysql wanted `db=`); and the pool recycles a connection that has been idle
+for more than an hour (`pool_recycle`, 3600 s by default; aiomysql never did).
 
 Reuses the exact same SQL query strings and schema DDL as mysql.py
 (imported, not copy-pasted) -- including `_migrate_tiering()`, so a
@@ -97,8 +68,8 @@ is removed after the row is gone; a failed cleanup never fails the delete
 
 `get_stream()` uses the exact same `SUBSTRING(data FROM ... FOR ...)`
 ranged-read strategy as the sync adapter -- confirmed to work
-identically via aiomysql, not assumed, since aiomysql and PyMySQL are
-both thin wrappers around the same underlying MySQL wire protocol.
+identically via asyncmy, not assumed: both drivers speak the same MySQL
+wire protocol.
 Each chunk is its own round trip with no held snapshot, so a row
 deleted mid-stream by a different connection causes the next chunk's
 query to see no row and raise `StorageError` -- matching every other
@@ -107,12 +78,12 @@ own non-tiered path), not sync SQLite's WAL-survives-it exception.
 
 **Connection pooling** (pool_min_size/pool_max_size/pool_timeout,
 same knobs and defaults as `PostgresBackend`/sync `MySQLBackend`) uses
-aiomysql's own native pool, `aiomysql.create_pool()` -- no extra
+asyncmy's own native pool, `asyncmy.create_pool()` -- no extra
 dependency, unlike the sync adapter (PyMySQL ships no pool, so it needs
-DBUtils; aiomysql does ship one). aiomysql's pool has no native
+DBUtils; asyncmy does ship one). asyncmy's pool has no native
 acquire-timeout either, but asyncio makes that trivial:
 `pool_timeout` is `asyncio.wait_for()` around `pool.acquire()`. One
-real difference from DBUtils' pool worth knowing: aiomysql's pool needs
+real difference from DBUtils' pool worth knowing: asyncmy's pool needs
 an explicit `pool.release(conn)`; calling `conn.close()` on a pooled
 connection would actually disconnect it, whereas DBUtils' wrapper
 turns `close()` into "return to pool".
@@ -159,45 +130,9 @@ from .mysql import (
 from .postgres import OperationEvent
 
 if TYPE_CHECKING:
-    import aiomysql
+    import asyncmy
 
 __all__ = ["AsyncMySQLBackend", "DEFAULT_STREAM_CHUNK_SIZE"]
-
-
-def _installed_version(distribution: str) -> str:
-    from importlib import metadata
-
-    try:
-        return metadata.version(distribution)
-    except metadata.PackageNotFoundError:
-        return "unknown"
-
-
-def _incompatible_pymysql_message() -> str:
-    return (
-        f"aiomysql {_installed_version('aiomysql')} is installed but cannot work with "
-        f"PyMySQL {_installed_version('PyMySQL')}: aiomysql imports internal PyMySQL names "
-        "that PyMySQL 1.2 removed or replaced (every image upload would fail). "
-        "Install PyMySQL<1.2.0, for example `pip install 'PyMySQL<1.2.0'`; "
-        '`pip install "zerobucket[mysql,mysql-async]"` pins it for you. See this module\'s '
-        "docstring for the details."
-    )
-
-
-def _pymysql_breaks_aiomysql() -> bool:
-    """True when the installed PyMySQL is one that aiomysql 0.3.2 cannot work with.
-
-    PyMySQL 1.2.1 removed `pymysql.converters.escape_dict`, so `import aiomysql` itself
-    fails (handled where the import happens); PyMySQL 1.2.2+ replaced it with a poison-pill
-    string, so the import succeeds and the failure only comes later, as a cryptic
-    `TypeError: 'str' object is not callable` on the first query that sends bytes -- that
-    is, on the first image upload. Checked once at start-up so it fails early and clearly.
-    """
-    try:
-        from pymysql import converters
-    except ImportError:  # PyMySQL itself missing: nothing to compare against
-        return False
-    return isinstance(getattr(converters, "escape_dict", None), str)
 
 
 class AsyncMySQLBackend(AsyncStorageBackend):
@@ -213,10 +148,10 @@ class AsyncMySQLBackend(AsyncStorageBackend):
 
     pool_min_size/pool_max_size/pool_timeout: same three knobs, same
     names, same defaults (1/5/10) as PostgresBackend/MySQLBackend.
-    Uses aiomysql's own native pool (`aiomysql.create_pool`) -- no extra
+    Uses asyncmy's own native pool (`asyncmy.create_pool`) -- no extra
     dependency needed on the async side, unlike sync MySQLBackend
-    (PyMySQL ships no pool, so it needs DBUtils; aiomysql does ship
-    one). aiomysql's pool, like DBUtils', has no native acquire-timeout,
+    (PyMySQL ships no pool, so it needs DBUtils; asyncmy does ship
+    one). asyncmy's pool, like DBUtils', has no native acquire-timeout,
     but asyncio makes this trivial: pool_timeout is enforced with
     `asyncio.wait_for()` around `pool.acquire()`, no polling loop
     needed here.
@@ -263,7 +198,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
         self._object_storage = object_storage
         self._ready = False
         self._ready_lock = asyncio.Lock()
-        self._aiomysql = None  # set in _ensure_ready, once import succeeds
+        self._asyncmy = None  # set in _ensure_ready, once import succeeds
         self._pool = None  # created in _ensure_ready
 
     async def _ensure_ready(self) -> None:
@@ -273,44 +208,24 @@ class AsyncMySQLBackend(AsyncStorageBackend):
             if self._ready:  # re-check: another task may have won the race
                 return
             try:
-                import aiomysql
+                import asyncmy
             except ImportError as exc:
-                from importlib.util import find_spec
-
-                if find_spec("aiomysql") is not None:
-                    # Installed, but its import failed: the PyMySQL 1.2.1 case.
-                    # "Install aiomysql" would be exactly the wrong advice.
-                    raise StorageError(_incompatible_pymysql_message()) from exc
                 raise StorageError(
-                    "Async MySQL/MariaDB support requires aiomysql. Install "
+                    "Async MySQL/MariaDB support requires asyncmy. Install "
                     "it with `pip install zerobucket[mysql-async]` (or "
-                    "`pip install aiomysql` directly). Plain `import "
+                    "`pip install asyncmy` directly). Plain `import "
                     "zerobucket` and the SYNC MySQLBackend never require "
                     "this -- only AsyncMySQLBackend does."
                 ) from exc
-            if _pymysql_breaks_aiomysql():
-                raise StorageError(_incompatible_pymysql_message())
-            self._aiomysql = aiomysql
+            self._asyncmy = asyncmy
 
-            # aiomysql.create_pool() takes `db=`, not `database=` -- a
-            # real, verified difference from both PyMySQL's own
-            # connect() (which DOES accept `database=` as an alias) and
-            # from this adapter's `_connect_kwargs` (reused as-is from
-            # sync MySQLBackend's `_parse_database_url()`, which uses
-            # the `database` key). Caught immediately by actually
-            # running this against real MariaDB -- the first test run
-            # failed with `connect() got an unexpected keyword argument
-            # 'database'` -- not assumed compatible just because
-            # aiomysql wraps PyMySQL's protocol.
-            kwargs = dict(self._connect_kwargs)
-            kwargs["db"] = kwargs.pop("database")
             try:
-                self._pool = await aiomysql.create_pool(
+                self._pool = await asyncmy.create_pool(
                     minsize=self._pool_min_size,
                     maxsize=self._pool_max_size,
                     autocommit=False,
                     charset="utf8mb4",
-                    **kwargs,
+                    **self._connect_kwargs,
                 )
             except Exception as exc:  # noqa: BLE001
                 raise StorageError(f"Could not connect to MySQL/MariaDB: {exc}") from exc
@@ -347,7 +262,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
 
             self._ready = True
 
-    async def _acquire(self) -> aiomysql.Connection:
+    async def _acquire(self) -> asyncmy.Connection:
         """Acquires a pooled connection, waiting up to pool_timeout
         seconds if the pool is fully checked out. Does NOT call
         _ensure_ready() itself (unlike _run()) -- _ensure_ready() needs
@@ -366,12 +281,12 @@ class AsyncMySQLBackend(AsyncStorageBackend):
 
     def _is_retryable(self, exc: BaseException) -> bool:
         """Same classification as sync `MySQLBackend._is_retryable()`:
-        PyMySQL (which aiomysql re-exports) raises `OperationalError`
+        asyncmy raises `OperationalError` (its own class, not PyMySQL's)
         for connection-level failures AND for lock-wait-timeout (1205)
         and deadlock (1213) alike, and all of those are transient.
         Integrity/Programming/Data errors are not and are never
         retried."""
-        return isinstance(exc, self._aiomysql.OperationalError)
+        return isinstance(exc, self._asyncmy.errors.OperationalError)
 
     def _emit(
         self,
@@ -399,7 +314,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
         """Run `work(conn)` (an async callable) on a pooled connection,
         commit, and return its result.
 
-        connection provided (0.33.0) -> run ONCE on that exact aiomysql
+        connection provided (0.33.0) -> run ONCE on that exact asyncmy
         Connection, never commit, never retry: the caller owns the
         transaction (open it with autocommit off), and replaying part of it
         could silently half-apply it. Still emits an OperationEvent
@@ -454,7 +369,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
                     # The connection is probably already dead; drop it
                     # rather than hand a broken one back to the pool.
                     conn.close()
-                # aiomysql's pool needs an explicit release() -- unlike
+                # asyncmy's pool needs an explicit release() -- unlike
                 # DBUtils (sync adapter), conn.close() would disconnect
                 # rather than return the connection to the pool.
                 self._pool.release(conn)
@@ -1051,7 +966,7 @@ class AsyncMySQLBackend(AsyncStorageBackend):
 
 
 async def _migrate_tiering_async(cur) -> None:
-    """aiomysql cursors are awaited for execute() but otherwise behave
+    """asyncmy cursors are awaited for execute() but otherwise behave
     like a normal DB-API cursor for fetch calls -- this wraps sync
     MySQLBackend's `_migrate_tiering()` logic with awaited execute()
     calls rather than importing and reusing it directly, since that

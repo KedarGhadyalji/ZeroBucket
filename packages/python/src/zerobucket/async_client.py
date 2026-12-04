@@ -12,7 +12,7 @@ beyond what the sync client already requires.
 
 TRANSACTIONS (connection=, 0.33.0): every method accepts an optional
 `connection=` -- your own open async connection (a psycopg AsyncConnection for
-PostgreSQL, an aiosqlite Connection for SQLite, an aiomysql Connection for
+PostgreSQL, an aiosqlite Connection for SQLite, an asyncmy Connection for
 MySQL/MariaDB) -- so a put()/get()/delete() runs inside YOUR transaction and
 commits or rolls back with the rest of it, exactly as on the sync client:
 
