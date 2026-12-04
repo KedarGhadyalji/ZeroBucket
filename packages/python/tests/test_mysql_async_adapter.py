@@ -3,7 +3,7 @@
 AsyncSQLiteBackend exactly: core CRUD + streaming, classic mode only --
 no dedup, no tiering as a caller-facing operation. See
 adapters/mysql_async.py's module docstring for why, the driver choice
-(aiomysql, not asyncmy), and the inherited tiering-related limitation
+(asyncmy since 0.37.0; aiomysql before), and the inherited tiering-related limitation
 shared with AsyncPostgresBackend.
 
 Runs against a REAL MySQL/MariaDB instance -- set
@@ -453,9 +453,10 @@ async def test_async_startup_does_not_block_behind_an_open_transaction():
 #
 # Same contract as sync MySQLBackend's Phase 6 tests in
 # test_mysql_adapter.py, ported to the async adapter. Injected
-# OperationalErrors drive the retry loop deterministically; one test
-# forces a REAL InnoDB lock-wait-timeout so the loop is also proven
-# against a real server and not only against synthetic exceptions.
+# OperationalErrors (asyncmy's own class, not PyMySQL's) drive the retry
+# loop deterministically; one test forces a REAL InnoDB lock-wait-timeout
+# so the loop is also proven against a real server and not only against
+# synthetic exceptions.
 
 
 def _noisy_jpeg_bytes(size=(200, 200)) -> bytes:
@@ -480,18 +481,18 @@ def _row(data: bytes, **overrides) -> dict:
 
 
 async def _async_backend(**kwargs) -> AsyncMySQLBackend:
-    """A backend whose lazy init has already run, so `_aiomysql` exists."""
+    """A backend whose lazy init has already run, so `_asyncmy` exists."""
     backend = AsyncMySQLBackend(TEST_MYSQL_URL, **kwargs)
     await backend._ensure_ready()  # noqa: SLF001
     return backend
 
 
 async def test_async_is_retryable_classification(_mysql_available):
-    import pymysql
+    import asyncmy
 
     backend = await _async_backend()
     try:
-        err = pymysql.err
+        err = asyncmy.errors
         assert backend._is_retryable(err.OperationalError(2013, "gone")) is True  # noqa: SLF001
         assert backend._is_retryable(err.OperationalError(1205, "lock wait")) is True  # noqa: SLF001
         assert backend._is_retryable(err.OperationalError(1213, "deadlock")) is True  # noqa: SLF001
@@ -503,7 +504,7 @@ async def test_async_is_retryable_classification(_mysql_available):
 
 
 async def test_async_retry_recovers_from_injected_operational_error(_mysql_available):
-    import pymysql
+    import asyncmy
 
     events = []
     backend = await _async_backend(retry_base_delay=0.01, on_operation=events.append)
@@ -512,7 +513,7 @@ async def test_async_retry_recovers_from_injected_operational_error(_mysql_avail
     async def flaky_work(conn):
         attempts.append(1)
         if len(attempts) < 3:
-            raise pymysql.err.OperationalError(2013, "Lost connection during query")
+            raise asyncmy.errors.OperationalError(2013, "Lost connection during query")
         async with conn.cursor() as cur:
             await cur.execute("SELECT 1;")
             return await cur.fetchone()
@@ -531,7 +532,7 @@ async def test_async_retry_recovers_from_injected_operational_error(_mysql_avail
 
 
 async def test_async_retry_exhausts_and_raises_after_max_retries(_mysql_available):
-    import pymysql
+    import asyncmy
 
     events = []
     backend = await _async_backend(max_retries=2, retry_base_delay=0.01, on_operation=events.append)
@@ -539,11 +540,11 @@ async def test_async_retry_exhausts_and_raises_after_max_retries(_mysql_availabl
 
     async def always_flaky(conn):
         attempts.append(1)
-        raise pymysql.err.OperationalError(2013, "gone")
+        raise asyncmy.errors.OperationalError(2013, "gone")
 
     try:
         events.clear()
-        with pytest.raises(pymysql.err.OperationalError):
+        with pytest.raises(asyncmy.errors.OperationalError):
             await backend._run(always_flaky, operation="test_op")  # noqa: SLF001
         assert len(attempts) == 3  # initial + 2 retries
         assert len(events) == 1
@@ -555,17 +556,17 @@ async def test_async_retry_exhausts_and_raises_after_max_retries(_mysql_availabl
 
 
 async def test_async_max_retries_zero_disables_retry(_mysql_available):
-    import pymysql
+    import asyncmy
 
     backend = await _async_backend(max_retries=0)
     attempts = []
 
     async def flaky(conn):
         attempts.append(1)
-        raise pymysql.err.OperationalError(2013, "gone")
+        raise asyncmy.errors.OperationalError(2013, "gone")
 
     try:
-        with pytest.raises(pymysql.err.OperationalError):
+        with pytest.raises(asyncmy.errors.OperationalError):
             await backend._run(flaky, operation="test_op")  # noqa: SLF001
         assert len(attempts) == 1
     finally:
@@ -573,17 +574,17 @@ async def test_async_max_retries_zero_disables_retry(_mysql_available):
 
 
 async def test_async_non_retryable_error_is_not_retried(_mysql_available):
-    import pymysql
+    import asyncmy
 
     backend = await _async_backend(retry_base_delay=0.01)
     attempts = []
 
     async def bad_work(conn):
         attempts.append(1)
-        raise pymysql.err.IntegrityError(1062, "Duplicate entry")
+        raise asyncmy.errors.IntegrityError(1062, "Duplicate entry")
 
     try:
-        with pytest.raises(pymysql.err.IntegrityError):
+        with pytest.raises(asyncmy.errors.IntegrityError):
             await backend._run(bad_work, operation="test_op")  # noqa: SLF001
         assert len(attempts) == 1
     finally:
@@ -593,17 +594,17 @@ async def test_async_non_retryable_error_is_not_retried(_mysql_available):
 async def test_async_failed_attempts_do_not_leak_pool_slots(_mysql_available):
     """Every failed attempt must hand its connection back. With a pool
     of ONE, a leak would make the very next call time out."""
-    import pymysql
+    import asyncmy
 
     backend = await _async_backend(
         pool_min_size=1, pool_max_size=1, pool_timeout=2, retry_base_delay=0.01
     )
 
     async def always_flaky(conn):
-        raise pymysql.err.OperationalError(2013, "gone")
+        raise asyncmy.errors.OperationalError(2013, "gone")
 
     try:
-        with pytest.raises(pymysql.err.OperationalError):
+        with pytest.raises(asyncmy.errors.OperationalError):
             await backend._run(always_flaky, operation="test_op")  # noqa: SLF001
         assert await backend.exists("00000000-0000-0000-0000-000000000000") is False
     finally:
@@ -616,7 +617,7 @@ async def test_async_retry_reruns_whole_batch_without_duplicating_rows(
     """The point of retrying at the logical-operation boundary: a
     put_many() that fails AFTER inserting its rows must roll them back
     before the retry, so the batch lands exactly once."""
-    import pymysql
+    import asyncmy
 
     backend = await _async_backend(retry_base_delay=0.01)
     real_run = backend._run  # noqa: SLF001
@@ -627,7 +628,7 @@ async def test_async_retry_reruns_whole_batch_without_duplicating_rows(
             result = await work(conn)  # the rows are inserted here...
             if not state["failed"]:
                 state["failed"] = True
-                raise pymysql.err.OperationalError(2013, "lost after inserting")
+                raise asyncmy.errors.OperationalError(2013, "lost after inserting")
             return result
 
         return await real_run(wrapped, operation=operation, connection=connection)
@@ -811,3 +812,21 @@ async def test_async_connect_failure_is_reported_and_not_retried(_mysql_availabl
     assert len(events) == 1
     assert events[0].success is False
     assert events[0].retry_count == 0
+
+
+async def test_uploads_work_when_pymysql_is_the_broken_1_2_release(
+    _mysql_available, jpeg_bytes, monkeypatch
+):
+    """The exact failure that made aiomysql unusable with PyMySQL 1.2.2+: its bytes-binding
+    helpers were replaced with a poison-pill string. asyncmy has its own protocol code, so a
+    poisoned `pymysql.converters` changes nothing: a real upload and read-back still work."""
+    import pymysql.converters
+
+    for name in ("escape_dict", "escape_bytes_prefixed"):
+        monkeypatch.setattr(pymysql.converters, name, "DO NOT IMPORT THIS!!!", raising=False)
+    backend = await _async_backend()
+    try:
+        image_id = await backend.put(**_row(jpeg_bytes))
+        assert (await backend.get(image_id)).data == jpeg_bytes
+    finally:
+        await backend.close()

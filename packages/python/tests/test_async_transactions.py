@@ -1,7 +1,7 @@
 """0.33.0: connection= on AsyncZeroBucket and the three async adapters.
 
 The async counterpart of tests/test_transactions.py, on all three databases and with each
-database's own async driver (psycopg AsyncConnection, aiosqlite Connection, aiomysql
+database's own async driver (psycopg AsyncConnection, aiosqlite Connection, asyncmy
 Connection): does a put()/get()/delete() with connection= take part in the CALLER's transaction,
 and does the default (no connection) stay independently committing, exactly as it always was?
 
@@ -82,17 +82,17 @@ class Session:
                 **({"isolation_level": None} if autocommit_mode else {}),
             )
         else:
-            import aiomysql
+            import asyncmy
 
             from zerobucket.adapters.mysql import _parse_database_url
 
             p = _parse_database_url(target.url)
-            conn = await aiomysql.connect(
+            conn = await asyncmy.connect(
                 host=p["host"],
                 port=p["port"],
                 user=p["user"],
                 password=p["password"],
-                db=p["database"],
+                database=p["database"],
                 autocommit=False,
             )
         return cls(target.kind, conn)
@@ -128,7 +128,7 @@ class Session:
 
     async def close(self) -> None:
         if self.kind == "mysql":
-            self.conn.close()  # aiomysql's close() is synchronous
+            self.conn.close()  # asyncmy's close() is synchronous
         else:
             await self.conn.close()
 
@@ -383,7 +383,7 @@ async def test_a_failing_connection_call_fails_once_without_a_retry(env):
     app = await env.session()
     await app.close()  # now unusable
 
-    # Every driver's own error (sqlite: ValueError, psycopg: OperationalError, aiomysql:
+    # Every driver's own error (sqlite: ValueError, psycopg: OperationalError, asyncmy:
     # InterfaceError) comes back wrapped in the library's StorageError.
     with pytest.raises(StorageError):
         await zb.put(_jpeg(), connection=app.conn)
