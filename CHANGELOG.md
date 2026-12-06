@@ -6,6 +6,86 @@ with which one they apply to. The core `zerobucket` package's version
 history continues below unbroken; `django-zerobucket` starts its own
 version sequence from 0.1.0.
 
+## django-zerobucket [0.4.0] - 2026-12-05
+
+Follows the core package's new Python floor, adds Django 6.1, and writes down which import paths are public.
+
+### Changed
+
+- **Breaking: requires Python 3.11 or newer** (it was 3.10) and **`zerobucket>=0.38.0`** (it was 0.33.0). The core package no longer
+  supports Python 3.10; see its 0.38.0 entry.
+- **Django 6.1 is now tested**, next to 5.2 and 6.0 (Django 6.1 was released on 5 August 2026). `Django>=5.2` is unchanged: security
+  patch levels of Django are for your project to keep up with.
+- **The public import paths are documented** (a new "Public API" section in the README), and each of those modules now declares
+  `__all__`: `storage`, `views`, `admin`, `signals` and `apps`. Nothing was renamed or moved.
+
+### Added
+
+- `tests/test_public_api.py` (9 tests): the documented names exist and are exactly what each module declares public, and both URL
+  modules expose the `django_zerobucket` namespace the storage reverses.
+
+### Verified
+
+- 116 tests pass on Python 3.11 with Django 5.2.20, Python 3.12 with 6.0.11, and Python 3.13 and 3.14 with 6.1.4, against
+  PostgreSQL 16 (the CI matrix, which now has these four jobs).
+
+## Python `zerobucket` [0.38.0] - 2026-12-05
+
+The release before the 1.0.0 release candidates: it raises the dependency floors to versions with no published security advisories,
+which also ends Python 3.10, and finishes the public API.
+
+### Breaking
+
+- **Requires Python 3.11 or newer.** Python 3.10 reached end of life in October 2026, and the only Pillow release with no published
+  security advisories (13.0.0) does not support it.
+- **Dependency floors raised to versions with no published advisories** (checked against PyPI's vulnerability data): `Pillow>=13.0.0`
+  (it was `>=10.0`; Pillow 10.0.0 has 81 advisory records, some of them the same issue under two IDs), `pillow-heif>=1.3.0` in the
+  `heic` extra (it was `>=0.13`, which has 1), and `PyMySQL>=1.1.1` in the `mysql` extra (it was `>=1.1`, which has 2). Pillow parses
+  the untrusted bytes you upload, so this is the dependency that matters most. If your project pins an older Pillow, upgrade it.
+
+### Added
+
+- **`ZeroBucket(auto_migrate=...)`.** `AsyncZeroBucket` and all six backends had it; the sync client did not, so
+  `ZeroBucket(database_url=...)` could not turn off migrate-on-first-use. The default (`True`) is unchanged.
+- **`PostgresBackend` is exported from `zerobucket`**, like the other five backends (it was only importable from
+  `zerobucket.adapters`).
+- **The custom-backend contract is public and frozen for 1.0.** `StorageBackend`, `AsyncStorageBackend`, `StoredRecord` and
+  `StoredRecordMetadata` are exported from `zerobucket` (`AsyncStorageBackend` is now also in `zerobucket.adapters`). The README has
+  a new "Public API and stability" section, with how to write a custom backend and what one does not get.
+- `tests/test_public_api.py` (17 tests), so the public surface cannot drift by accident: every name in `__all__` exists; only the
+  first constructor argument can be positional on every backend and client (this was already true, and is now enforced); the sync
+  and async clients have the same methods and parameters; and a complete custom backend, written from the top-level imports alone,
+  stores, reads, streams and deletes an image.
+
+### Changed
+
+- **CI tests Python 3.11, 3.12, 3.13, 3.14 and 3.15** (it was 3.10 to 3.12, although `requires-python` allowed anything newer), the
+  classifiers say the same, and the Django job covers Django 5.2, 6.0 and 6.1. The lint target is Python 3.11. Two lint rules that
+  only suggest newer spellings (`datetime.UTC`, the builtin `TimeoutError`) are switched off for now rather than changing eight files.
+- `OperationEvent` and `DEFAULT_STREAM_CHUNK_SIZE` are now defined in `zerobucket.types` (they were in `adapters/postgres.py`, although
+  they are top-level public). They are still importable from `zerobucket` and from `zerobucket.adapters.postgres`; the only
+  difference is `OperationEvent.__module__`.
+- The CLI's `migrate` help no longer says "currently: same as init" without mentioning `--to-dedup`. (The npm CLI's help gets the
+  same fix in its next release.)
+- The dev extra installs `scikit-image` only below Python 3.15, which it has no wheels for yet; `tests/test_optimization.py`, the one
+  module that uses it, skips itself when it is missing.
+- Comments and docstrings in the SQLite adapter no longer say 3.10 is supported. The `substr()` fallback for a Python without
+  `blobopen()` stays, now only exercised by `tests/test_sqlite_stream_fallback.py`.
+
+### Verified
+
+- The whole suite passes on Python 3.11, 3.12, 3.13 and 3.14: 980 passed, 2 skipped on each, against PostgreSQL 16, MySQL 8.0.46
+  and an S3 server.
+- Python 3.15 is not settled by this: the newest 3.15 available here is 3.15.0b4, and `cryptography` 51.0.1 does not load on it
+  (every one of the 230 failure messages is that, in PyMySQL, asyncmy or moto). The other 611 tests pass there. CI, which runs the
+  final 3.15, will tell.
+- Not run here: Windows, which CI covers.
+
+### Not changed, on purpose
+
+- With `backend=`, the constructor options that configure a backend (`dedup`, `max_retries`, the `pool_*` options, `on_operation`,
+  `object_storage`, `auto_migrate`) are ignored, not rejected. This is now documented. Rejecting them would be a behaviour change.
+
 ## Python `zerobucket` [0.37.0] - 2026-12-04
 
 **`AsyncMySQLBackend` now uses `asyncmy` instead of `aiomysql`, and the `PyMySQL<1.2.0` pin is gone.** aiomysql 0.3.2 (still its latest
