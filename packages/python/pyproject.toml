@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zerobucket"
-version = "0.37.0"
+version = "0.38.0"
 description = "Database-native image storage. Your database. Your images. Zero buckets."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "Kedar Ghadyalji", email = "kedarghadyalji@gmail.com" }]
 keywords = ["image", "storage", "postgresql", "bytea", "s3-alternative"]
 classifiers = [
@@ -17,9 +17,11 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Database",
     "Topic :: Multimedia :: Graphics",
     "Typing :: Typed",
@@ -27,12 +29,12 @@ classifiers = [
 dependencies = [
     "psycopg[binary]>=3.1",
     "psycopg_pool>=3.2",
-    "Pillow>=10.0",
+    "Pillow>=13.0.0",
 ]
 
 [project.optional-dependencies]
 heic = [
-    "pillow-heif>=0.13",
+    "pillow-heif>=1.3.0",
 ]
 s3 = [
     "boto3>=1.34",
@@ -41,7 +43,7 @@ sqlite-async = [
     "aiosqlite>=0.19",
 ]
 mysql = [
-    "PyMySQL>=1.1",
+    "PyMySQL>=1.1.1",
     "DBUtils>=3.0",
 ]
 mysql-async = [
@@ -53,13 +55,15 @@ dev = [
     "pytest-asyncio>=0.24",
     "ruff>=0.17.6,<0.18",  # formatting is checked in CI; ruff changes its style in minor releases, so the range is narrow
     "mypy>=1.10",
-    "scikit-image>=0.22",
+    # scikit-image has no wheels for Python 3.15 yet (it would be compiled from source); the one test module that
+    # uses it (tests/test_optimization.py) skips itself when it is missing.
+    "scikit-image>=0.22; python_version < '3.15'",
     "numpy>=1.26",
-    "pillow-heif>=0.13",
+    "pillow-heif>=1.3.0",
     "boto3>=1.34",
     "moto[s3]>=5.0",
     "aiosqlite>=0.19",
-    "PyMySQL>=1.1",
+    "PyMySQL>=1.1.1",
     "DBUtils>=3.0",
     "asyncmy>=0.2.18,<0.3",
 ]
@@ -78,13 +82,16 @@ packages = ["src/zerobucket"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+# Python 3.11 newly allows `datetime.UTC` and the builtin `TimeoutError`; switching to them is mechanical churn
+# in eight files for no behaviour change, so it is deferred rather than mixed into the 0.38.0 release.
+ignore = ["UP017", "UP041"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 strict = true
 
 [tool.pytest.ini_options]

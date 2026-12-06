@@ -6,13 +6,12 @@ image_id = images.put("avatar.jpg")
 image = images.get(image_id)
 """
 
+from .adapters.base import StorageBackend, StoredRecord, StoredRecordMetadata
+from .adapters.base_async import AsyncStorageBackend
 from .adapters.migrate import migrate_classic_to_dedup
 from .adapters.mysql import MySQLBackend
 from .adapters.mysql_async import AsyncMySQLBackend
-from .adapters.postgres import (
-    DEFAULT_STREAM_CHUNK_SIZE,
-    OperationEvent,
-)
+from .adapters.postgres import PostgresBackend
 from .adapters.postgres_async import AsyncPostgresBackend
 from .adapters.sqlite import SQLiteBackend
 from .adapters.sqlite_async import AsyncSQLiteBackend
@@ -33,18 +32,21 @@ from .exceptions import (
 from .object_storage import ObjectStorage
 from .optimization import OptimizationResult
 from .types import (
+    DEFAULT_STREAM_CHUNK_SIZE,
     BatchDeleteResult,
     BatchGetResult,
     BatchPutResult,
     Image,
     ImageMetadata,
+    OperationEvent,
 )
 
-__version__ = "0.37.0"
+__version__ = "0.38.0"
 
 __all__ = [
     "ZeroBucket",
     "AsyncZeroBucket",
+    "PostgresBackend",
     "AsyncPostgresBackend",
     "SQLiteBackend",
     "AsyncSQLiteBackend",
@@ -60,6 +62,12 @@ __all__ = [
     "ContentValidator",
     "ValidatedContent",
     "OperationEvent",
+    # The custom-backend contract (frozen at 1.0): the two base classes and the two record types
+    # their ten abstract methods use. See "Writing a custom backend" in the README.
+    "StorageBackend",
+    "AsyncStorageBackend",
+    "StoredRecord",
+    "StoredRecordMetadata",
     "DEFAULT_STREAM_CHUNK_SIZE",
     "migrate_classic_to_dedup",
     "ZeroBucketError",

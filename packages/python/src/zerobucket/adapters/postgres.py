@@ -40,7 +40,6 @@ import random
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
 
 import psycopg
 from psycopg_pool import ConnectionPool
@@ -48,6 +47,7 @@ from psycopg_pool import ConnectionPool
 from .._ids import is_valid_id
 from ..exceptions import StorageError
 from ..object_storage import ObjectStorage
+from ..types import DEFAULT_STREAM_CHUNK_SIZE, OperationEvent  # noqa: F401  (re-exported: other adapters import them from here)
 from .base import (
     DedupStats,
     FormatStat,
@@ -58,11 +58,6 @@ from .base import (
     StoredRecordMetadata,
     TieredStats,
 )
-
-# 1 MiB. Default chunk size for get_stream() -- small enough to keep
-# Python-side peak memory low, large enough to keep the per-chunk
-# round-trip count reasonable for typical (few-MB) stored images.
-DEFAULT_STREAM_CHUNK_SIZE = 1024 * 1024
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS zerobucket_images (
@@ -330,48 +325,6 @@ def _backoff_delay(attempt: int, base_delay: float) -> float:
     exponential = base_delay * (2 ** (attempt - 1))
     jitter = random.uniform(0, base_delay)
     return min(exponential + jitter, _MAX_BACKOFF_SECONDS)
-
-
-@dataclass(frozen=True, slots=True)
-class OperationEvent:
-    """Emitted to an on_operation callback after every storage operation
-    completes (success or failure) -- the "measure" half of "you can't
-    optimize what you can't measure."
-
-    operation: one of "put", "put_many", "get", "get_stream",
-        "get_many", "get_metadata", "delete", "delete_many", "exists",
-        "migrate", "tier_to_object_storage", "info", "list_images",
-        "object_storage_delete". "object_storage_delete" is reported
-        separately, right after the "delete" / "delete_many" event, once
-        per tiered image whose object was removed; success=False there means
-        an orphaned object was left behind in the bucket (the delete itself
-        still succeeded -- see StorageBackend._delete_tiered_object()).
-        A single get_stream() call reports one event per
-        chunk fetched (plus one for the initial metadata lookup used to
-        learn the total size), not one event for the whole stream --
-        each is a genuinely separate round trip, so this is consistent
-        with every other operation being measured per round trip, not
-        per logical call. Dedup-mode operations report the SAME operation name as their
-        classic-mode counterpart (e.g. a dedup put() reports "put", not
-        some dedup-specific name) -- from a metrics/tuning perspective,
-        it's still logically the same operation regardless of storage
-        mode underneath.
-    duration_seconds: wall-clock time for the WHOLE call, including any
-        retries and their backoff delays -- this is what actually
-        matters for understanding real-world latency your application
-        experiences, not just the final successful attempt in isolation.
-    success: whether the operation ultimately succeeded.
-    error: str(exception) if it failed, else None.
-    retry_count: how many retries were attempted (0 if none, or if this
-        call used connection= -- automatic retry never applies there,
-        see PostgresBackend's docstring).
-    """
-
-    operation: str
-    duration_seconds: float
-    success: bool
-    error: str | None
-    retry_count: int
 
 
 class PostgresBackend(StorageBackend):

@@ -1,7 +1,7 @@
 """zerobucket CLI.
 
     zerobucket init      -- create the schema if it doesn't exist
-    zerobucket migrate   -- apply schema migrations (currently: same as init);
+    zerobucket migrate   -- apply schema migrations (same as init);
                             --to-dedup copies classic -> dedup
     zerobucket info      -- storage stats: count, size, breakdown by format
     zerobucket verify    -- re-checksum stored images to detect corruption
@@ -577,7 +577,10 @@ def main(argv: list[str] | None = None) -> None:
     p_migrate = subparsers.add_parser(
         "migrate",
         parents=[common],
-        help="Apply schema migrations (currently: same as init).",
+        help=(
+            "Apply schema migrations (same as init); "
+            "--to-dedup copies classic images into the dedup tables."
+        ),
     )
     p_migrate.add_argument(
         "--to-dedup",

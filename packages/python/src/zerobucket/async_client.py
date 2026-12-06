@@ -55,18 +55,19 @@ from typing import BinaryIO
 
 from ._ids import is_valid_id
 from .adapters.base_async import AsyncStorageBackend
-from .adapters.postgres import DEFAULT_STREAM_CHUNK_SIZE, OperationEvent
 from .adapters.postgres_async import AsyncPostgresBackend
 from .client import DEFAULT_MAX_BYTES, ImageInput, prepare_row
 from .content_types import ContentValidator
 from .exceptions import AccessDeniedError, ImageNotFoundError
 from .object_storage import ObjectStorage
 from .types import (
+    DEFAULT_STREAM_CHUNK_SIZE,
     BatchDeleteResult,
     BatchGetResult,
     BatchPutResult,
     Image,
     ImageMetadata,
+    OperationEvent,
 )
 from .validation import DEFAULT_MAX_PIXELS, SUPPORTED_FORMATS
 

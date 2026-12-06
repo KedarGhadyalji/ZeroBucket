@@ -177,6 +177,7 @@ class ZeroBucket:
         pool_min_size: int = 1,
         pool_max_size: int = 5,
         pool_timeout: float = 10,
+        auto_migrate: bool = True,
         on_operation: Callable[[OperationEvent], None] | None = None,
         before_get: Callable[[str, dict | None], bool] | None = None,
         before_put: Callable[[dict | None], bool] | None = None,
@@ -188,6 +189,7 @@ class ZeroBucket:
         elif database_url is not None:
             self._backend = PostgresBackend(
                 database_url,
+                auto_migrate=auto_migrate,
                 max_retries=max_retries,
                 retry_base_delay=retry_base_delay,
                 dedup=dedup,

@@ -94,3 +94,51 @@ class BatchDeleteResult:
     @property
     def success(self) -> bool:
         return self.error is None
+
+
+# 1 MiB. Default chunk size for get_stream() -- small enough to keep
+# Python-side peak memory low, large enough to keep the per-chunk
+# round-trip count reasonable for typical (few-MB) stored images.
+DEFAULT_STREAM_CHUNK_SIZE = 1024 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class OperationEvent:
+    """Emitted to an on_operation callback after every storage operation
+    completes (success or failure) -- the "measure" half of "you can't
+    optimize what you can't measure."
+
+    operation: one of "put", "put_many", "get", "get_stream",
+        "get_many", "get_metadata", "delete", "delete_many", "exists",
+        "migrate", "tier_to_object_storage", "info", "list_images",
+        "object_storage_delete". "object_storage_delete" is reported
+        separately, right after the "delete" / "delete_many" event, once
+        per tiered image whose object was removed; success=False there means
+        an orphaned object was left behind in the bucket (the delete itself
+        still succeeded -- see StorageBackend._delete_tiered_object()).
+        A single get_stream() call reports one event per
+        chunk fetched (plus one for the initial metadata lookup used to
+        learn the total size), not one event for the whole stream --
+        each is a genuinely separate round trip, so this is consistent
+        with every other operation being measured per round trip, not
+        per logical call. Dedup-mode operations report the SAME operation name as their
+        classic-mode counterpart (e.g. a dedup put() reports "put", not
+        some dedup-specific name) -- from a metrics/tuning perspective,
+        it's still logically the same operation regardless of storage
+        mode underneath.
+    duration_seconds: wall-clock time for the WHOLE call, including any
+        retries and their backoff delays -- this is what actually
+        matters for understanding real-world latency your application
+        experiences, not just the final successful attempt in isolation.
+    success: whether the operation ultimately succeeded.
+    error: str(exception) if it failed, else None.
+    retry_count: how many retries were attempted (0 if none, or if this
+        call used connection= -- automatic retry never applies there,
+        see PostgresBackend's docstring).
+    """
+
+    operation: str
+    duration_seconds: float
+    success: bool
+    error: str | None
+    retry_count: int

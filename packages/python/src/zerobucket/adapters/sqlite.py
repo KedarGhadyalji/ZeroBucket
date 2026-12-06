@@ -49,13 +49,14 @@ than left for someone to wonder about while reading unfamiliar code:
 - `RETURNING` IS supported (SQLite >= 3.35, released March 2021) and is
   used the same way the Postgres adapter uses it.
 - get_stream() uses `sqlite3.Connection.blobopen()` where it exists
-  (Python >= 3.11), a genuine incremental-BLOB-I/O API -- not a
-  workaround built on top of substring()-style range queries the way the
-  Postgres adapter's version is. This package supports Python 3.10 too,
-  which has no blobopen(); there get_stream() reads the same bytes with
-  substr() range queries inside ONE held read transaction, which gives
-  the same snapshot behaviour (see `_stream_with_substr`). Both paths are
-  covered by tests/test_sqlite_stream_fallback.py on every Python.
+  (every supported Python, 3.11+), a genuine incremental-BLOB-I/O API --
+  not a workaround built on top of substring()-style range queries the
+  way the Postgres adapter's version is. A second reader, which reads the
+  same bytes with substr() range queries inside ONE held read transaction
+  (same snapshot behaviour, see `_stream_with_substr`), is kept as a
+  fallback for a Python without blobopen(); no supported Python lacks it
+  any more (3.10, the last one, was dropped in 0.38.0), so it is only
+  exercised by tests/test_sqlite_stream_fallback.py.
 """
 
 from __future__ import annotations
@@ -83,9 +84,9 @@ from .base import (
 )
 from .postgres import OperationEvent, _backoff_delay
 
-# Connection.blobopen() (incremental BLOB I/O) was added in Python 3.11; this package
-# supports 3.10. Where it is missing, get_stream() reads the same bytes with substr()
-# range queries inside one held read transaction. A module-level flag, not an inline
+# Connection.blobopen() (incremental BLOB I/O) was added in Python 3.11, which is now the
+# oldest supported Python. Where it is missing, get_stream() reads the same bytes with
+# substr() range queries inside one held read transaction. A module-level flag, not an inline
 # hasattr(), so the fallback can be exercised on newer Pythons too (the tests switch
 # it off).
 _HAS_BLOBOPEN = hasattr(sqlite3.Connection, "blobopen")
@@ -110,9 +111,9 @@ def _is_retryable(exc: BaseException) -> bool:
     disk I/O error, read-only database), fails identically every time and
     is never retried.
 
-    Python 3.11+ exposes `sqlite_errorcode`; on 3.10 the message is
-    matched instead ("database is locked" for BUSY, "database table is
-    locked" for LOCKED).
+    Python 3.11+ exposes `sqlite_errorcode`; the message is matched
+    instead when it is missing ("database is locked" for BUSY, "database
+    table is locked" for LOCKED).
 
     This matters beyond the 10 s busy_timeout: SQLite returns BUSY
     IMMEDIATELY, without consulting the busy handler, when a transaction
@@ -324,7 +325,7 @@ def _stream_with_substr(
     owns_connection: bool,
     report: Callable[[float, str | None], None] | None = None,
 ) -> Iterator[bytes]:
-    """get_stream() for Pythons without Connection.blobopen() (3.10).
+    """get_stream() for a Python without Connection.blobopen() (none supported now).
 
     Reads the bytes with `substr()` range queries, one per chunk, but inside ONE read
     transaction held open for the whole stream. In WAL mode that transaction pins a
@@ -879,10 +880,10 @@ class SQLiteBackend(StorageBackend):
         chunk_size: int = DEFAULT_STREAM_CHUNK_SIZE,
         connection: sqlite3.Connection | None = None,
     ) -> Iterator[bytes] | None:
-        """Uses `sqlite3.Connection.blobopen()` on Python 3.11+ -- a real
-        incremental-BLOB-read API, not a range-query workaround -- and
-        `substr()` range queries in one held read transaction on 3.10,
-        which has no blobopen() (see `_stream_with_substr`). Unlike the Postgres
+        """Uses `sqlite3.Connection.blobopen()` -- a real incremental-BLOB-read
+        API, not a range-query workaround -- and, only on a Python that
+        lacks it, `substr()` range queries in one held read transaction
+        (see `_stream_with_substr`). Unlike the Postgres
         adapter (which does one `_run()` call PER CHUNK, each its own
         pooled connection), this holds ONE connection open for the
         WHOLE stream -- necessary because the Blob handle is tied to
@@ -913,7 +914,7 @@ class SQLiteBackend(StorageBackend):
         fetch to see no row and raise StorageError. On SQLite, this
         method holds ONE connection open for the whole stream, and
         the read transaction (blobopen()'s own on Python 3.11+, an explicit
-        one on 3.10, where blobopen() does not exist) gives it a
+        one where blobopen() does not exist) gives it a
         consistent snapshot (in WAL mode) of the row as it was when
         streaming began -- a concurrent DELETE from another connection
         does NOT interrupt or truncate an in-progress stream here; the
