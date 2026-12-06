@@ -2,7 +2,7 @@
  * zerobucket CLI.
  *
  *   zerobucket init      create the schema if it does not exist
- *   zerobucket migrate   apply schema migrations (currently: same as init); --to-dedup copies classic -> dedup
+ *   zerobucket migrate   apply schema migrations (same as init); --to-dedup copies classic -> dedup
  *   zerobucket info      storage stats: count, size, breakdown by format
  *   zerobucket verify    re-checksum stored images to detect corruption
  *   zerobucket tier      move image(s) into S3-compatible object storage
@@ -63,7 +63,7 @@ Usage: zerobucket <command> [options]
 
 Commands:
   init       Create the schema (tables and indexes) if missing.
-  migrate    Apply schema migrations (currently: same as init).
+  migrate    Apply schema migrations (same as init).
              --to-dedup  copy every classic image into the dedup tables (PostgreSQL, SQLite and MySQL; non-destructive)
              --skip-tiered  with --to-dedup: skip images tiered to object storage instead of refusing
   info       Show storage stats: count, size, breakdown by format.
