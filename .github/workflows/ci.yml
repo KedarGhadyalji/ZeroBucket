@@ -44,7 +44,7 @@ jobs:
 
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         mysql-image: ["mariadb:10.11"]
         include:
           # MySQL 8 differs from MariaDB (auth plugin, JSON/TIMESTAMP behaviour, UTC_TIMESTAMP), so run it once.
@@ -331,9 +331,10 @@ jobs:
         working-directory: packages/typescript
         run: deno run -A --node-modules-dir=manual ./node_modules/vitest/vitest.mjs run
 
-  # The Django package had no CI job before 0.2.0 (its tests were only run locally). Django 6.0 needs Python 3.12 or newer, so
-  # 3.10 is covered with Django 5.2 only. The core package is installed from this checkout first, so the suite runs against the
-  # code in the repository and not against whatever zerobucket is on PyPI.
+  # The Django package had no CI job before 0.2.0 (its tests were only run locally). Django 6.0 and 6.1 need Python 3.12 or
+  # newer, so the oldest supported Python (3.11) is covered with Django 5.2, and the newest ones with the newest Django. The core
+  # package is installed from this checkout first, so the suite runs against the code in the repository and not against whatever
+  # zerobucket is on PyPI.
   test-django:
     name: Django ${{ matrix.django }} / Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
@@ -357,15 +358,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - python-version: "3.10"
-            django: "5.2"
-            django-next: "5.3"
-          - python-version: "3.12"
+          - python-version: "3.11"
             django: "5.2"
             django-next: "5.3"
           - python-version: "3.12"
             django: "6.0"
             django-next: "6.1"
+          - python-version: "3.13"
+            django: "6.1"
+            django-next: "6.2"
+          - python-version: "3.14"
+            django: "6.1"
+            django-next: "6.2"
 
     steps:
       - uses: actions/checkout@v6
