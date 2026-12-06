@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "django-zerobucket"
-version = "0.3.1"
+version = "0.4.0"
 description = "Django Storage backend for ZeroBucket -- database-native image storage via FileField/ImageField."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "Kedar Ghadyalji", email = "kedarghadyalji@gmail.com" }]
 keywords = ["django", "image", "storage", "postgresql", "zerobucket"]
 classifiers = [
@@ -16,25 +16,28 @@ classifiers = [
     "Framework :: Django",
     "Framework :: Django :: 5.2",
     "Framework :: Django :: 6.0",
+    "Framework :: Django :: 6.1",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Database",
     "Topic :: Multimedia :: Graphics",
     "Typing :: Typed",
 ]
 dependencies = [
     "Django>=5.2",
-    "zerobucket>=0.33.0",
+    "zerobucket>=0.38.0",
 ]
 
 [project.optional-dependencies]
 s3 = [
-    "zerobucket[s3]>=0.33.0",
+    "zerobucket[s3]>=0.38.0",
 ]
 dev = [
     "pytest>=8.0",
@@ -59,11 +62,13 @@ packages = ["src/django_zerobucket"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 extend-exclude = ["**/migrations/*.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+# Python 3.11 newly allows `datetime.UTC` and the builtin `TimeoutError`; switching is mechanical churn, deferred.
+ignore = ["UP017", "UP041"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "tests.django_settings"

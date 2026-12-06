@@ -67,6 +67,8 @@ from django.urls import reverse
 from django.utils.deconstruct import deconstructible
 from zerobucket import AsyncZeroBucket, ZeroBucket
 
+__all__ = ["ZeroBucketStorage", "aclose_async_clients"]
+
 _client_cache: dict[tuple, ZeroBucket] = {}
 
 

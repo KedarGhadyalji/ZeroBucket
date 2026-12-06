@@ -44,6 +44,8 @@ from django.db.models.signals import post_delete, post_save, pre_save
 
 from ._fields import field_file_name, zerobucket_file_fields
 
+__all__ = ["connect_cleanup", "disconnect_cleanup"]
+
 logger = logging.getLogger("django_zerobucket")
 
 _OLD_ATTR = "_zerobucket_cleanup_old_files"

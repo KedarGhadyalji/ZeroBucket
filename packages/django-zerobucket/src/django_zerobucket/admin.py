@@ -30,6 +30,8 @@ from zerobucket import ImageNotFoundError, StorageError
 
 from ._fields import field_file_name, zerobucket_file_fields
 
+__all__ = ["tier_selected_images"]
+
 DEFAULT_LIMIT = 100
 
 
