@@ -76,8 +76,10 @@ couldn't. What it adds:
 pip install zerobucket
 ```
 
-Requires Python 3.10+ and a PostgreSQL 13+ database (uses
-`gen_random_uuid()`, built in since Postgres 13).
+Requires Python 3.11 or newer (3.11 to 3.15 are tested) and a PostgreSQL 13+ database (uses
+`gen_random_uuid()`, built in since Postgres 13). Pillow is required at 13.0.0 or newer: every earlier release has published
+security advisories, and Pillow is the library that parses the untrusted bytes you upload. Python 3.10 was dropped in 0.38.0
+because it reached end of life in October 2026 and Pillow 13 does not support it.
 
 Using Django? See [`django-zerobucket`](packages/django-zerobucket) --
 a separate package, a Storage backend adapter that plugs ZeroBucket into
@@ -247,7 +249,7 @@ import asyncio
 # Python 3.12+:
 asyncio.run(main(), loop_factory=asyncio.SelectorEventLoop)
 
-# Python < 3.12:
+# Python 3.11:
 asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 asyncio.run(main())
 ```
@@ -425,8 +427,7 @@ UPDATE`-based version has, but `BEGIN IMMEDIATE` is a coarser lock --
   deleted by another connection mid-stream causes the next chunk fetch
   to see nothing and raise `StorageError`. On SQLite, this backend
   holds one connection open for the whole stream, and its read
-  transaction (`blobopen()`'s on Python 3.11+, an explicit one on 3.10,
-  which has no `blobopen()`) gives it a consistent WAL-mode snapshot of the row
+  transaction (`blobopen()`'s) gives it a consistent WAL-mode snapshot of the row
   as it was when streaming began -- a concurrent delete doesn't
   interrupt an in-progress stream; it completes with the full, correct
   original bytes.
@@ -1195,6 +1196,70 @@ Be honest with yourself about whether ZeroBucket fits your workload:
   Postgres's TOAST compression does essentially nothing to them (see
   benchmark results). ZeroBucket saves you _infrastructure_, not
   storage bytes.
+
+## Public API and stability
+
+This is the surface 1.0.0 freezes. After 1.0.0, changing anything listed here needs a major version; anything else may change in
+any release.
+
+**Covered:**
+
+- Everything in `zerobucket.__all__`: the clients `ZeroBucket` and `AsyncZeroBucket`, the six backends, `ObjectStorage`,
+  `ContentValidator`, the exceptions, the result types, and `migrate_classic_to_dedup()`.
+- The CLI: its commands, options and exit codes.
+- The custom-backend contract, below.
+
+**Rules the test suite enforces** (`tests/test_public_api.py`), so they cannot drift by accident:
+
+- Only the first argument of a constructor can be positional (`SQLiteBackend(path, ...)`, `ZeroBucket(database_url, ...)`);
+  every option after it is keyword-only, so options can be added without breaking anyone's call.
+- `ZeroBucket` and `AsyncZeroBucket` have the same methods with the same parameters, and the async ones are coroutines.
+- Every name in `__all__` exists.
+
+**Not covered:** names that start with an underscore, the wording of error messages, and anything that is neither in
+`zerobucket.__all__` nor documented in this README.
+
+### Writing a custom backend
+
+Subclass `StorageBackend` (or `AsyncStorageBackend`, whose methods are `async def`) and implement its ten abstract methods:
+`put`, `put_many`, `get`, `get_many`, `get_metadata`, `get_stream`, `exists`, `delete`, `delete_many` and `close`. Both base
+classes and the two record types the methods use, `StoredRecord` and `StoredRecordMetadata`, are imported from `zerobucket`.
+Every method takes an optional `connection=` (a backend with no transactions ignores it).
+
+```python
+import uuid
+from zerobucket import StorageBackend, StoredRecord, ZeroBucket
+
+
+class MemoryBackend(StorageBackend):
+    def __init__(self):
+        self.rows = {}
+
+    def put(self, *, data, mime_type, original_filename, size_bytes, width, height,
+            checksum_sha256, connection=None):
+        image_id = str(uuid.uuid4())
+        self.rows[image_id] = StoredRecord(image_id, data, mime_type, original_filename,
+                                           size_bytes, width, height, checksum_sha256)
+        return image_id
+
+    def get(self, image_id, *, connection=None):
+        return self.rows.get(image_id)
+
+    # ...and the other eight methods. A complete, working version (about 50 lines) is
+    # `_MemoryBackend` in tests/test_public_api.py.
+
+
+images = ZeroBucket(backend=MemoryBackend())
+```
+
+What a custom backend does **not** get:
+
+- The built-in backends have methods beyond these ten (`info()`, `list_images()`, `tier_to_object_storage()`, and the dedup and
+  migration machinery). They are not part of the contract. Calling `tier_to_object_storage()` on a client whose backend lacks
+  it raises `AttributeError`.
+- The constructor options that configure a backend (`dedup`, `max_retries`, `retry_base_delay`, the `pool_*` options,
+  `auto_migrate`, `on_operation`, `object_storage`) only apply when ZeroBucket builds the backend from `database_url`. With
+  `backend=`, they are ignored: configure the backend itself.
 
 ## Project structure
 

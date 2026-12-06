@@ -13,7 +13,8 @@ S3/GCS backends do for their targets.
 pip install django-zerobucket
 ```
 
-Requires Django >= 5.2 (tested on 5.2 and 6.0, Python 3.10 to 3.12) and a
+Requires Python 3.11 or newer and Django >= 5.2 (tested on 5.2, 6.0 and 6.1; Django 6.x itself needs
+Python 3.12 or newer) and a
 PostgreSQL database ZeroBucket can store images in (see the [core `zerobucket` package](https://github.com/KedarGhadyalji/ZeroBucket)
 for schema/setup details -- this package doesn't change any of that,
 it's a thin adapter on top).
@@ -223,6 +224,24 @@ pulled in by installing `django-zerobucket` itself. `zerobucket_verify`/
 `zerobucket_tier` exit non-zero on failure (checksum mismatch, tier
 failure), same convention the standalone CLI uses, so both are usable
 in a cron job or CI/deploy step, not just interactively.
+
+## Public API
+
+This is what 1.0 keeps stable. Anything else in the package is internal, even if you can import it.
+
+| What | Import path or name |
+|---|---|
+| The storage class (also the `STORAGES` backend) | `django_zerobucket.ZeroBucketStorage` |
+| Serving views | `django_zerobucket.views.ServeImageView`, `AsyncServeImageView` |
+| URL modules, namespace `django_zerobucket`, route name `serve` | `django_zerobucket.urls`, `django_zerobucket.urls_async` |
+| Admin action | `django_zerobucket.admin.tier_selected_images` |
+| Cleanup signal hooks | `django_zerobucket.signals.connect_cleanup`, `disconnect_cleanup` |
+| Closing the async clients | `django_zerobucket.storage.aclose_async_clients` |
+| Settings | `ZEROBUCKET_DATABASE_URL`, `ZEROBUCKET_ADMIN_TIER_LIMIT` |
+| Management commands | `zerobucket_info`, `zerobucket_verify`, `zerobucket_tier` |
+
+Each module above declares this in its `__all__`. The options you pass to `ZeroBucketStorage` are the core `ZeroBucket`
+constructor's keyword arguments, so they follow the core package's stability rules: see "Public API and stability" in its README.
 
 ## What this package deliberately doesn't do (yet)
 

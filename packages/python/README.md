@@ -33,8 +33,8 @@ Full documentation, architecture notes, and benchmark results live in the
 pip install zerobucket
 ```
 
-Requires Python 3.10+ and PostgreSQL 13+ (uses `gen_random_uuid()`, built
-in since Postgres 13).
+Requires Python 3.11 or newer (3.11 to 3.15 are tested) and PostgreSQL 13+ (uses `gen_random_uuid()`, built
+in since Postgres 13). Pillow 13.0.0 or newer is required: it is the oldest release with no published security advisories.
 
 ## Quick reference
 
@@ -361,6 +361,12 @@ of which validator produced a row. See the
 [full explanation](https://github.com/KedarGhadyalji/ZeroBucket#custom-content-types-pdfs-and-beyond)
 on GitHub for why this is a pluggable hook rather than native PDF
 support built into the core.
+
+## Public API and stability
+
+The public surface is everything in `zerobucket.__all__`, the CLI, and the custom-backend contract (`StorageBackend`,
+`AsyncStorageBackend`, `StoredRecord`, `StoredRecordMetadata`). Only a constructor's first argument can be positional. See the
+[full explanation](https://github.com/KedarGhadyalji/ZeroBucket#public-api-and-stability), including how to write a custom backend.
 
 ## CLI
 
