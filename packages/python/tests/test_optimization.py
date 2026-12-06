@@ -25,7 +25,10 @@ import io
 import numpy as np
 import pytest
 from PIL import Image as PILImage
-from skimage.metrics import structural_similarity as ssim
+
+# No scikit-image wheels exist for Python 3.15 yet, so the dev extra does not install it there.
+pytest.importorskip("skimage")
+from skimage.metrics import structural_similarity as ssim  # noqa: E402
 
 from zerobucket.exceptions import ImageTooLargeError, ImageValidationError
 from zerobucket.optimization import (
