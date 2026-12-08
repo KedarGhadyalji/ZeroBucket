@@ -23,6 +23,7 @@ from zerobucket import (
     StoredRecordMetadata,
     ZeroBucket,
 )
+from zerobucket._backend_options import BACKEND_OPTION_DEFAULTS
 
 CONSTRUCTORS = [
     zerobucket.PostgresBackend,
@@ -169,3 +170,65 @@ def test_a_custom_backend_written_from_top_level_imports_works():
     assert b"".join(images.get_stream(image_id, chunk_size=64)) == jpeg
     images.delete(image_id)
     assert not images.exists(image_id)
+
+
+# ---- 0.39.0: options that only configure a built backend are rejected with backend= ----
+
+CLIENTS = [ZeroBucket, AsyncZeroBucket]
+NOT_DEFAULT = {
+    "max_retries": 5,
+    "retry_base_delay": 0.5,
+    "dedup": True,
+    "pool_min_size": 2,
+    "pool_max_size": 9,
+    "pool_timeout": 30,
+    "auto_migrate": False,
+    "on_operation": lambda event: None,
+    "object_storage": object(),
+}
+
+
+def test_the_defaults_table_matches_both_constructors():
+    assert set(BACKEND_OPTION_DEFAULTS) == set(NOT_DEFAULT)
+    for cls in CLIENTS:
+        params = inspect.signature(cls.__init__).parameters
+        for name, default in BACKEND_OPTION_DEFAULTS.items():
+            assert params[name].default == default, (cls.__name__, name)
+
+
+@pytest.mark.parametrize("cls", CLIENTS, ids=lambda c: c.__name__)
+@pytest.mark.parametrize("option", sorted(NOT_DEFAULT))
+def test_an_option_that_configures_a_built_backend_is_rejected_with_backend(cls, option):
+    with pytest.raises(ValueError, match=option) as caught:
+        cls(backend=object(), **{option: NOT_DEFAULT[option]})
+    assert "backend's own constructor" in str(caught.value)
+
+
+@pytest.mark.parametrize("cls", CLIENTS, ids=lambda c: c.__name__)
+def test_every_rejected_option_is_named_at_once(cls):
+    with pytest.raises(ValueError) as caught:
+        cls(backend=object(), dedup=True, max_retries=9)
+    assert "dedup, max_retries" in str(caught.value)
+
+
+@pytest.mark.parametrize("cls", CLIENTS, ids=lambda c: c.__name__)
+def test_database_url_together_with_backend_is_rejected(cls):
+    with pytest.raises(ValueError, match="both database_url and backend="):
+        cls("postgresql://nowhere/none", backend=object())
+
+
+@pytest.mark.parametrize("cls", CLIENTS, ids=lambda c: c.__name__)
+def test_backend_alone_still_works_with_the_options_the_client_applies_itself(cls):
+    """`max_bytes`, `max_pixels`, `allowed_formats` and the two hooks belong to the client, so
+    they are fine with any backend; and an option set to its own default asks for nothing."""
+    cls(
+        backend=object(),
+        max_bytes=1024,
+        max_pixels=1_000,
+        allowed_formats=frozenset({"PNG"}),
+        before_get=lambda image_id, context: True,
+        before_put=lambda context: True,
+        dedup=False,
+        max_retries=3,
+        auto_migrate=True,
+    )
