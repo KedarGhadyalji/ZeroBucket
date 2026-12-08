@@ -41,7 +41,7 @@ from .types import (
     OperationEvent,
 )
 
-__version__ = "0.39.0"
+__version__ = "1.0.0rc1"
 
 __all__ = [
     "ZeroBucket",

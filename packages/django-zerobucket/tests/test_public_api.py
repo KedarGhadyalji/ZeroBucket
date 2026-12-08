@@ -37,4 +37,4 @@ def test_both_url_modules_expose_the_namespace_the_storage_reverses(module):
 
 
 def test_the_version_is_a_plain_string():
-    assert django_zerobucket.__version__ == "0.5.0"
+    assert django_zerobucket.__version__ == "1.0.0rc1"
