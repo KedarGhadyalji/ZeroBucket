@@ -1,6 +1,6 @@
 {
   "name": "zerobucket",
-  "version": "0.13.0",
+  "version": "1.0.0-rc.1",
   "description": "Database-native image storage for Node.js. Your database. Your images. Zero buckets.",
   "license": "MIT",
   "author": "Kedar Ghadyalji",
@@ -80,9 +80,9 @@
     "prepublishOnly": "npm run typecheck && npm run build"
   },
   "peerDependencies": {
-    "@aws-sdk/client-s3": ">=3.500.0",
+    "@aws-sdk/client-s3": ">=3.980.0",
     "better-sqlite3": ">=9.0.0",
-    "libheif-js": ">=1.17.0",
+    "libheif-js": ">=1.17.1",
     "mysql2": ">=3.23.1",
     "pg": ">=8.11.0",
     "sharp": ">=0.35.5"
