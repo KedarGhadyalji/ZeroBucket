@@ -13,6 +13,9 @@ S3/GCS backends do for their targets.
 pip install django-zerobucket
 ```
 
+> **1.0 release candidate:** `pip install --pre django-zerobucket` (it needs `zerobucket>=1.0.0rc1`, and `--pre` lets pip take
+> that too). A plain `pip install django-zerobucket` gives the last stable release until 1.0.0 is out.
+
 Requires Python 3.11 or newer and Django >= 5.2 (tested on 5.2, 6.0 and 6.1; Django 6.x itself needs
 Python 3.12 or newer) and a
 PostgreSQL database ZeroBucket can store images in (see the [core `zerobucket` package](https://github.com/KedarGhadyalji/ZeroBucket)

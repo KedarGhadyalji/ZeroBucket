@@ -2,6 +2,11 @@
 
 **Your database. Your images. Zero buckets.**
 
+> **1.0 release candidate.** Try it with `pip install --pre zerobucket`, `npm install zerobucket@next` and
+> `pip install --pre django-zerobucket`. The [public API](#public-api-and-stability) is frozen for 1.0.0 unless the candidate
+> turns up a problem, so anything that surprises you is worth an [issue](https://github.com/KedarGhadyalji/ZeroBucket/issues).
+> A plain `pip install` or `npm install` still gives the last stable release until 1.0.0 is out.
+
 ZeroBucket is a database-native image storage library. It lets you store
 and retrieve images using the PostgreSQL database you already have,
 instead of standing up a separate object-storage service.

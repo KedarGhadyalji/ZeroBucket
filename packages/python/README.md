@@ -7,6 +7,9 @@
 
 **Your database. Your images. Zero buckets.**
 
+> **1.0 release candidate:** `pip install --pre zerobucket`. A plain `pip install zerobucket` gives the last stable release until
+> 1.0.0 is out. The public API is frozen for 1.0.0 unless the candidate turns up a problem.
+
 ZeroBucket is a database-native image storage library. It lets you store
 and retrieve images using the PostgreSQL database you already have,
 instead of standing up a separate object-storage service like S3.

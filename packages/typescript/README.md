@@ -10,7 +10,8 @@ This is the Node.js/TypeScript sibling of the [Python package](https://pypi.org/
 **It uses the exact same table**, so a Node service and a Python service can share one database
 and read each other's images.
 
-> **Status: pre-1.0.** PostgreSQL, SQLite **and MySQL/MariaDB**, each in classic and dedup modes, with
+> **Status: 1.0 release candidate** (`npm install zerobucket@next`; a plain `npm install zerobucket` is still the last stable
+> release until 1.0.0 is out). PostgreSQL, SQLite **and MySQL/MariaDB**, each in classic and dedup modes, with
 > S3-compatible object-storage tiering, HEIC (iPhone photo) support and a `zerobucket` command line tool.
 
 ## Install
@@ -29,7 +30,9 @@ advisories, and this package decodes untrusted uploads with it. A plain `npm ins
 if you pinned an older one, upgrade with `npm install sharp@latest`.
 `mysql2` must be **3.23.1 or newer** for the same reason: every earlier release has a published advisory (the oldest range
 includes critical ones), and 3.23.1 is the first that `npm audit` reports clean.
-For [object-storage tiering](#object-storage-tiering) also install `@aws-sdk/client-s3` (optional; loaded only when used).
+For [object-storage tiering](#object-storage-tiering) also install `@aws-sdk/client-s3` (optional; loaded only when used), at
+**3.980.0 or newer**: older releases pull in `@smithy` packages that have a published advisory (GHSA-6475-r3vj-m8vf) with no fix
+in their own release line, so `npm audit` reports them. A plain `npm install @aws-sdk/client-s3` already gets a fixed version.
 Requires Node 22+. Ships ESM and CommonJS with full types.
 
 ## Quick start
