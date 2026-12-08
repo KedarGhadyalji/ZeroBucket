@@ -66,7 +66,23 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # A prerelease (1.0.0-rc.1) must never become `latest`, the version everyone gets from `npm install zerobucket`. npm 11
+      # refuses to publish one without an explicit --tag (older npm would have made it `latest` silently), so say which tag:
+      # prereleases go to `next`, stable versions to `latest`. A release candidate is installed with `npm install zerobucket@next`.
       # No NODE_AUTH_TOKEN. Provenance is attached automatically under trusted publishing.
       - name: Publish
         if: steps.published.outputs.exists != 'true'
-        run: npm publish --access public
+        run: |
+          V=$(node -p "require('./package.json').version")
+          case "$V" in
+            *-*) TAG=next ;;
+            *) TAG=latest ;;
+          esac
+          echo "Publishing zerobucket@${V} with dist-tag ${TAG}"
+          npm publish --access public --tag "$TAG"
+
+      # Informational only: the registry can lag a moment behind a publish, and that must not turn a good release red.
+      - name: Show the dist-tags
+        if: steps.published.outputs.exists != 'true'
+        continue-on-error: true
+        run: npm view zerobucket dist-tags
