@@ -10,7 +10,7 @@ This is the Node.js/TypeScript sibling of the [Python package](https://pypi.org/
 **It uses the exact same table**, so a Node service and a Python service can share one database
 and read each other's images.
 
-> **Status: early (0.8.x).** PostgreSQL, SQLite **and MySQL/MariaDB**, each in classic and dedup modes, with
+> **Status: pre-1.0.** PostgreSQL, SQLite **and MySQL/MariaDB**, each in classic and dedup modes, with
 > S3-compatible object-storage tiering, HEIC (iPhone photo) support and a `zerobucket` command line tool.
 
 ## Install
@@ -499,6 +499,8 @@ Python column = zerobucket on PyPI **0.34.0 or later** (several of its behaviour
 | `connection=` without an open transaction                      | multi-statement ops rely on the driver's implicit transaction                                                                                                                                      | always atomic (own transaction or savepoint)                                                                                        |
 | S3 delete failure after `delete()`                             | never fails the delete; reported as an `object_storage_delete` event (since 0.29.0)                                                                                                                | never fails the delete; reported via `onOperation`                                                                                  |
 | Options                                                        | snake_case kwargs                                                                                                                                                                                  | camelCase options object                                                                                                            |
+| HTTP serving | no HTTP helper in the core package. The Django `ServeImageView` and `AsyncServeImageView` (django-zerobucket 0.5.0+) send a strong `ETag`, answer `If-None-Match` with `304`, and send `Cache-Control: private, no-cache` and `nosniff`; they ignore `Range` | `createImageHandler()` / `imageResponse()`: `ETag` and `304`, `Range` with `206` and `416`, `HEAD`, `Cache-Control`, `nosniff` |
+| Byte ranges | not supported: `get_stream()` always reads the whole image | `getStream(id, { range })`, `toWebStream()`, and `206`/`416` from the HTTP helpers |
 
 Both packages treat a malformed id as "not found" on every backend (Python 0.26.0+, npm 0.9.0+) and never pass one to a
 `before_get`/`beforeGet` hook. Both packages now leave a tiered image's object in place on `delete(id, connection=...)` (a rolled-back transaction can

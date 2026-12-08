@@ -217,7 +217,7 @@ iterate it, and a **Windows note**: psycopg3's async mode needs a
 `AsyncZeroBucket` raises a clear error telling you how to fix this if
 you hit it, instead of a confusing timeout.
 
-### SQLite support (experimental, in progress)
+### SQLite support
 
 ```python
 from zerobucket import ZeroBucket, SQLiteBackend

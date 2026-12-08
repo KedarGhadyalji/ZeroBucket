@@ -1145,7 +1145,7 @@ separately.
 
 ## Size limits
 
-Default maximum: **8MB per image**, configurable via `max_bytes=`.
+Default maximum: **8 MiB per image**, configurable via `max_bytes=`.
 
 This isn't an arbitrary number -- see
 [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) for measured latency and
@@ -1155,8 +1155,8 @@ memory cost across image sizes. In short:
 | ---------- | ----------------------------------------------------------------------------------------------------- |
 | up to ~1MB | Sub-50ms writes, sub-10ms reads, no measurable memory pressure. Feels like any other database write.  |
 | 1-5MB      | Fine for occasional uploads (avatars, scans, product photos). Noticeable latency under load.          |
-| 5-8MB      | Real latency and memory cost per request. Usable, but don't put it in a tight request loop.           |
-| above 8MB  | Rejected by default. Raise `max_bytes` if you understand the tradeoff, or use object storage instead. |
+| 5-8 MiB      | Real latency and memory cost per request. Usable, but don't put it in a tight request loop.           |
+| above 8 MiB  | Rejected by default. Raise `max_bytes` if you understand the tradeoff, or use object storage instead. |
 
 The table above is measured on the Python package. The npm package is measured separately: see
 [`benchmarks/node/RESULTS.md`](benchmarks/node/RESULTS.md) (latency, memory, event-loop impact) and
@@ -1259,7 +1259,9 @@ What a custom backend does **not** get:
   it raises `AttributeError`.
 - The constructor options that configure a backend (`dedup`, `max_retries`, `retry_base_delay`, the `pool_*` options,
   `auto_migrate`, `on_operation`, `object_storage`) only apply when ZeroBucket builds the backend from `database_url`. With
-  `backend=`, they are ignored: configure the backend itself.
+  `backend=`, passing any of them raises `ValueError` (as does passing `database_url` as well): configure the backend itself,
+  for example `SQLiteBackend(path, dedup=True)`. An option left at its default is fine. `max_bytes`, `max_pixels`,
+  `allowed_formats`, `before_get` and `before_put` belong to the client and work with any backend.
 
 ## Project structure
 
@@ -1398,7 +1400,7 @@ and autovacuum tuning notes specific to a BYTEA-heavy table.
 
 ## Roadmap
 
-Not yet built, tracked honestly rather than implied:
+Checked items are built; unchecked ones are open. Tracked honestly rather than implied:
 
 - [x] `migrate_classic_to_dedup()` and `zerobucket migrate --to-dedup` on SQLite and MySQL/MariaDB in the Python package (0.31.0; the npm package has them since 0.11.0)
 - [x] `AsyncZeroBucket` `connection=` transaction participation (0.33.0; with it the async client has everything the sync client has)
@@ -1420,6 +1422,8 @@ Not yet built, tracked honestly rather than implied:
 - [x] Django integration package (`django-zerobucket` -- Storage backend for `FileField`/`ImageField`, see [`packages/django-zerobucket`](packages/django-zerobucket))
 - [x] Configurable connection pool sizing (`pool_min_size`/`pool_max_size`/`pool_timeout`)
 - [x] `on_operation` observability hook (per-operation timing, retry count, success/failure)
+- [ ] Byte-range reads in the Python package (`get_stream(range=...)`) and in the Django serving view, which answers a `Range` request with the whole image. The npm package already has them: `getStream(id, { range })` and `206`/`416` from `createImageHandler()`.
+- [ ] After 1.0: tiering-aware URLs, meaning presigned object-storage URLs and a way to ask where an image is stored.
 
 ## License
 

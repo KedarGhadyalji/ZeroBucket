@@ -112,6 +112,27 @@ S3 objects, presigned S3 URLs for images you've moved via
 override `url()`. This backend has no special knowledge of tiering one
 way or the other, since transparent reads mean it doesn't need any.
 
+### Caching
+
+Both serving views send a strong `ETag` (the image's SHA-256, which never changes for a given id), `Cache-Control:
+private, no-cache` and `X-Content-Type-Options: nosniff`. A request whose `If-None-Match` matches gets a `304 Not Modified`
+after one small metadata query, with no image bytes read, so a browser that already has the image costs almost nothing.
+
+`private, no-cache` is the safe default for images that may sit behind `login_required`: a browser keeps its copy but
+always revalidates, and a shared cache never stores it. If your images are public, you can let browsers skip the revalidation:
+
+```python
+from django_zerobucket.views import ServeImageView
+
+path("images/<uuid:image_id>/",
+     ServeImageView.as_view(cache_control="public, max-age=31536000, immutable"),
+     name="image")
+```
+
+or set `cache_control` on a subclass. An empty string sends no `Cache-Control` at all. After a delete, a browser that cached
+the image under a long `max-age` keeps showing it until that time is up. **Byte ranges are not supported:** a `Range`
+request gets the whole image with a `200`, which HTTP allows. (The npm package's HTTP handler does support them.)
+
 ## Async (ASGI)
 
 From 0.2.0 `ZeroBucketStorage` has async counterparts of the Storage methods,
@@ -232,7 +253,7 @@ This is what 1.0 keeps stable. Anything else in the package is internal, even if
 | What | Import path or name |
 |---|---|
 | The storage class (also the `STORAGES` backend) | `django_zerobucket.ZeroBucketStorage` |
-| Serving views | `django_zerobucket.views.ServeImageView`, `AsyncServeImageView` |
+| Serving views, and their `cache_control` option | `django_zerobucket.views.ServeImageView`, `AsyncServeImageView` |
 | URL modules, namespace `django_zerobucket`, route name `serve` | `django_zerobucket.urls`, `django_zerobucket.urls_async` |
 | Admin action | `django_zerobucket.admin.tier_selected_images` |
 | Cleanup signal hooks | `django_zerobucket.signals.connect_cleanup`, `disconnect_cleanup` |
