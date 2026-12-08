@@ -32,6 +32,14 @@ subclass of it) with Django's own decorators the normal way:
 (and skip including django_zerobucket.urls' own unprotected route, or
 your images will still be reachable there too.)
 
+CACHING (0.5.0): both views send a strong ETag (the image's SHA-256, which never changes for a
+given id), answer `If-None-Match` with `304 Not Modified` before any image bytes are read, and send
+`Cache-Control: private, no-cache` (always revalidate, never shared-cache a possibly
+access-controlled image) and `X-Content-Type-Options: nosniff`. Set the class attribute
+`cache_control`, or pass it to `as_view(cache_control=...)`, to change the header; an empty string
+sends none. Byte ranges are not supported: a `Range` request gets the whole image with a 200, which
+HTTP allows.
+
 ASYNC (0.2.0): AsyncServeImageView is the same view on the async client, for
 projects running under ASGI. To make ZeroBucketStorage.url() point at it, include
 "django_zerobucket.urls_async" INSTEAD of "django_zerobucket.urls" (both define the
@@ -53,6 +61,7 @@ from django.http import (
     HttpResponseNotFound,
     StreamingHttpResponse,
 )
+from django.utils.cache import get_conditional_response
 from django.utils.http import content_disposition_header
 from django.views import View
 from zerobucket import ImageNotFoundError
@@ -61,14 +70,39 @@ from .storage import ZeroBucketStorage
 
 __all__ = ["ServeImageView", "AsyncServeImageView"]
 
+DEFAULT_CACHE_CONTROL = "private, no-cache"
 
-def _apply_image_headers(response: StreamingHttpResponse, metadata) -> None:
-    """Content-Length and Content-Disposition, shared by both views.
+
+def _etag(metadata) -> str:
+    """A strong validator: the SHA-256 of the stored bytes, quoted. An id never changes what it
+    holds, so this never goes stale."""
+    return f'"{metadata.checksum_sha256}"'
+
+
+def _conditional_response(request: HttpRequest, metadata, cache_control: str):
+    """The 304 (or 412, for a failed `If-Match`) the request's conditional headers call for, or
+    None when the image has to be sent. Called after the metadata lookup and before any bytes are
+    read, so a revalidating browser costs one small query and no image transfer."""
+    etag = _etag(metadata)
+    response = get_conditional_response(request, etag=etag)
+    if response is not None and response.status_code == 304:
+        response["ETag"] = etag
+        if cache_control:
+            response["Cache-Control"] = cache_control
+    return response
+
+
+def _apply_image_headers(response: StreamingHttpResponse, metadata, cache_control: str) -> None:
+    """Content-Length, Content-Disposition, ETag, Cache-Control and nosniff, shared by both views.
 
     Content-Disposition is built by Django's own helper (RFC 6266), so a filename with a double
     quote or non-ASCII characters is escaped or encoded properly instead of producing a
     malformed header."""
     response["Content-Length"] = str(metadata.size_bytes)
+    response["ETag"] = _etag(metadata)
+    response["X-Content-Type-Options"] = "nosniff"
+    if cache_control:
+        response["Cache-Control"] = cache_control
     if metadata.filename:
         response["Content-Disposition"] = content_disposition_header(False, metadata.filename)
 
@@ -97,6 +131,7 @@ class ServeImageView(View):
     """
 
     storage_class = ZeroBucketStorage
+    cache_control = DEFAULT_CACHE_CONTROL
 
     @property
     def storage(self) -> ZeroBucketStorage:
@@ -120,6 +155,12 @@ class ServeImageView(View):
         client = self.storage._client  # noqa: SLF001 -- same package, deliberate reuse
         try:
             metadata = client.metadata(image_id)
+        except ImageNotFoundError:
+            return HttpResponseNotFound()
+        not_modified = _conditional_response(request, metadata, self.cache_control)
+        if not_modified is not None:
+            return not_modified
+        try:
             # get_stream() checks existence eagerly, so an image deleted between the two
             # calls raises here: a 404, not a 500 (same as the async view).
             stream = client.get_stream(image_id)
@@ -127,7 +168,7 @@ class ServeImageView(View):
             return HttpResponseNotFound()
 
         response = StreamingHttpResponse(stream, content_type=metadata.mime_type)
-        _apply_image_headers(response, metadata)
+        _apply_image_headers(response, metadata, self.cache_control)
         return response
 
 
@@ -145,6 +186,7 @@ class AsyncServeImageView(View):
     """
 
     storage_class = ZeroBucketStorage
+    cache_control = DEFAULT_CACHE_CONTROL
 
     @property
     def storage(self) -> ZeroBucketStorage:
@@ -161,15 +203,22 @@ class AsyncServeImageView(View):
         client = self.storage._aclient()  # noqa: SLF001 -- same package, deliberate reuse
         try:
             metadata = await client.metadata(image_id)
+        except ImageNotFoundError:
+            return HttpResponseNotFound()
+        not_modified = _conditional_response(request, metadata, self.cache_control)
+        if not_modified is not None:
+            return not_modified
+        try:
             stream = await client.get_stream(image_id)
         except ImageNotFoundError:
             return HttpResponseNotFound()
 
         response = StreamingHttpResponse(stream, content_type=metadata.mime_type)
-        _apply_image_headers(response, metadata)
+        _apply_image_headers(response, metadata, self.cache_control)
         return response
 
     def _get_sync(self, request: HttpRequest, image_id: str) -> HttpResponse:
         view = ServeImageView()
         view.storage_class = self.storage_class
+        view.cache_control = self.cache_control
         return view.get(request, image_id)
