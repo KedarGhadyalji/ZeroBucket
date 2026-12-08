@@ -6,6 +6,72 @@ with which one they apply to. The core `zerobucket` package's version
 history continues below unbroken; `django-zerobucket` starts its own
 version sequence from 0.1.0.
 
+## django-zerobucket [0.5.0] - 2026-12-05
+
+**The serving views now do HTTP caching**, like the npm package's HTTP handler: they were a full download on every request.
+
+### Added
+
+- **A strong `ETag`** on both `ServeImageView` and `AsyncServeImageView`: the image's SHA-256, which never changes for a given id.
+- **`304 Not Modified`** for a matching `If-None-Match` (also `*`, a weak tag, or a list), answered after the metadata lookup and
+  **before any image bytes are read**, so a browser that already has the image costs one small query. A failed `If-Match` is a `412`.
+- **`Cache-Control: private, no-cache`** by default (always revalidate, never stored by a shared cache: safe for images behind
+  `login_required`), and **`X-Content-Type-Options: nosniff`**. Change the header with the `cache_control` class attribute or
+  `as_view(cache_control="public, max-age=31536000, immutable")`; an empty string sends none. It survives the async view's WSGI fallback.
+- A "Caching" section in the README, and `cache_control` in its Public API table.
+- `tests/test_http_caching.py` (13 tests), including that a 304 never reaches `get_stream()`.
+
+### Changed
+
+- **Every `200` from the views now carries three more headers** (`ETag`, `Cache-Control`, `X-Content-Type-Options`). Browsers that used to
+  refetch an image now revalidate it. If a shared cache or CDN sits in front and the images are public, set `cache_control` to a
+  `public` value: the default has `private`, which such caches will not store.
+
+### Not changed
+
+- **Byte ranges are still not supported**: a `Range` request gets the whole image with a `200`, which HTTP allows. The npm package's HTTP
+  handler does support them. This is now stated in the README.
+
+### Verified
+
+- 129 tests pass on Python 3.11 with Django 5.2.20, 3.12 with 6.0.11, and 3.13 and 3.14 with 6.1.4, against PostgreSQL 16.
+
+## Python `zerobucket` [0.39.0] - 2026-12-05
+
+**`backend=` plus an option that would be ignored is now an error.** Before, `ZeroBucket(backend=b, dedup=True)` was accepted and did
+nothing: the options that configure a backend only act when ZeroBucket builds the backend itself from `database_url`.
+
+### Breaking
+
+- **`ZeroBucket` and `AsyncZeroBucket` raise `ValueError` when `backend=` is given together with `database_url`, or with any of
+  `dedup`, `max_retries`, `retry_base_delay`, `pool_min_size`, `pool_max_size`, `pool_timeout`, `auto_migrate`, `on_operation` or
+  `object_storage` set to a non-default value.** The message names every offending option and says to pass them to the backend's own
+  constructor (`SQLiteBackend(path, dedup=True)`). An option left at its default is fine, and `max_bytes`, `max_pixels`,
+  `allowed_formats`, `before_get` and `before_put` still work with any backend, since the client applies those itself. Nothing in
+  this repository, its tests, examples or docs combined them; code that did was running without the option.
+
+### Added
+
+- 25 tests in `tests/test_public_api.py`: every option is rejected on both clients, all offenders are named at once, `database_url` plus
+  `backend=` is rejected, defaults and the client's own options are accepted, and the defaults table cannot drift from the constructors.
+
+### Documentation
+
+- The README's "Public API and stability" section now says `backend=` rejects these options (it said they were ignored).
+- The npm README: the "Differences from the Python package" table gains **HTTP serving** and **Byte ranges** rows (the npm handler
+  has `ETag`/`304`, `Range`/`206`/`416`, `HEAD`; the Python side has no ranges, and the Django view has `ETag`/`304` from
+  django-zerobucket 0.5.0), and "Status: early (0.8.x)" now says pre-1.0.
+- The Python README no longer calls SQLite "experimental, in progress". The root README's Roadmap is no longer headed "Not yet built"
+  over a list of finished items: it now lists the two open ones (byte ranges in Python and Django, tiering-aware URLs after 1.0), and
+  "8MB" is "8 MiB", which is what the limit is.
+
+### Verified
+
+- The whole suite: 1005 passed, 2 skipped on Python 3.12 against PostgreSQL 16, MySQL 8.0.46 and an S3 server. The new tests also pass on
+  3.11 and 3.14. No existing test combined `backend=` with such an option.
+- The README audit behind the documentation fixes: every link and anchor resolves, all 44 Python and 13 TypeScript README examples
+  match the real APIs (the TypeScript ones compiled with `tsc` against the built types), and the documented defaults match the code.
+
 ## django-zerobucket [0.4.0] - 2026-12-05
 
 Follows the core package's new Python floor, adds Django 6.1, and writes down which import paths are public.
