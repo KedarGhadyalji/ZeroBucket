@@ -6,6 +6,91 @@ with which one they apply to. The core `zerobucket` package's version
 history continues below unbroken; `django-zerobucket` starts its own
 version sequence from 0.1.0.
 
+## django-zerobucket [1.0.0rc1] - 2026-12-08
+
+**The release candidate for 1.0.0.** No code changed since 0.5.0. Install it with `pip install --pre django-zerobucket`: a plain
+`pip install` still gives 0.5.0 until 1.0.0 is out.
+
+### Changed
+
+- **Depends on `zerobucket>=1.0.0rc1,<2`** (and `zerobucket[s3]` likewise), so it needs the core package's release candidate, and
+  stays inside the 1.x line.
+- The classifier is now "Development Status :: 4 - Beta". At 1.0.0 it becomes "5 - Production/Stable".
+- What 1.0.0 freezes is the README's "Public API" table: the storage class, the two serving views and their `cache_control` option,
+  the URL modules, the admin action, the signal hooks, `aclose_async_clients`, the two settings and the three management commands.
+
+### Verified
+
+- 129 tests pass on Python 3.11 with Django 5.2.20, 3.12 with 6.0.11, and 3.14 with 6.1.4, against PostgreSQL 16, with both packages
+  installed at their 1.0.0rc1 versions (so the new `zerobucket>=1.0.0rc1,<2` requirement resolves). Both distributions build and pass
+  `twine check`; the wheel says Requires-Python >=3.11.
+
+## npm `zerobucket` [1.0.0-rc.1] - 2026-12-08
+
+**The release candidate for 1.0.0.** Install it with `npm install zerobucket@next`. It is published under the `next` dist-tag, so
+`npm install zerobucket` keeps giving 0.13.0 until 1.0.0 is out. No library code changed since 0.13.0.
+
+### Breaking
+
+- **The `@aws-sdk/client-s3` peer range is now `>=3.980.0`** (it was `>=3.500.0`), and `libheif-js` is `>=1.17.1` (1.17.0 was never
+  published). A weekly check of the oldest versions the peer ranges allow, with everything they pull in, found that every
+  `@aws-sdk/client-s3` older than 3.980.0 depends on `@smithy` packages that carry a published advisory with no fix in their own
+  release line (GHSA-6475-r3vj-m8vf; `npm audit` on 3.501.0 reports 14 findings, 3.975.0 and 3.978.0 still report 6). It was found
+  by testing the 468 published versions from 3.501.0 to 3.1186.0: 3.980.0 is the first whose whole tree is clean, and every later one
+  is. The other five peers (`pg`, `better-sqlite3`, `mysql2`, `sharp`, `libheif-js`) are clean at their floors, transitive
+  dependencies included. Anyone who runs `npm install @aws-sdk/client-s3` already gets a fixed version; only a pinned older one
+  gets a peer-dependency warning. The README says so.
+
+### Changed
+
+- The README's status line says release candidate, its "Differences from the Python package" table gains the HTTP serving and byte
+  range rows, and the CLI's top-level `migrate` help line says what `--to-dedup` does (both from the Python 0.39.0 audit).
+
+### Repo and CI (no effect on the package)
+
+- **The publish workflow now chooses the dist-tag.** A prerelease version goes to `next` and a stable one to `latest`. Before, it ran a
+  bare `npm publish`: npm 11 (which the workflow uses) refuses a prerelease without `--tag`, and npm 10 would have made it `latest`
+  without a word (both checked). It also prints the dist-tags afterwards.
+- A weekly **dependency audit** workflow (see the Python 1.0.0rc1 entry).
+
+### Verified
+
+- Typecheck and build pass; `zerobucket --version` prints `1.0.0-rc.1`; the lockfile is in sync (`npm install --package-lock-only`
+  changes nothing); `npm pack` is 20 files, 310.3 kB. The 0.13.0 suite results stand, since no library code changed.
+
+## Python `zerobucket` [1.0.0rc1] - 2026-12-08
+
+**The release candidate for 1.0.0.** Install it with `pip install --pre zerobucket`: a plain `pip install` still gives 0.39.0 until
+1.0.0 is out. No code changed since 0.39.0. What 1.0.0 freezes is listed in the README's "Public API and stability" section; it is
+frozen unless a release candidate turns up a problem, so anything that surprises you is worth an issue.
+
+### Changed
+
+- The classifier is now "Development Status :: 4 - Beta". At 1.0.0 it becomes "5 - Production/Stable".
+- The READMEs say how to install the release candidate.
+
+### Repo and CI (no effect on the packages)
+
+- **A weekly dependency audit** (`.github/workflows/audit.yml`, with `scripts/audit_dependencies.py`). A dependency range sets the OLDEST
+  version a user can install, so that is the version that has to be free of published advisories, and no tool that looks at what is
+  installed (`npm audit` on a lockfile, Dependabot) ever checks it. This one audits, for the Python packages and the npm peer
+  dependencies, the oldest versions the ranges allow *with the dependencies they pull in*, and the newest; plus the npm development tree
+  at moderate and above. It runs weekly, when a range changes on main, and on demand, and is deliberately not part of the pull-request
+  checks, so a new advisory never turns an unrelated PR red. Django's floor is the one it skips on purpose: Django's security patch levels
+  are for the application to keep up with. CONTRIBUTING.md describes it.
+- No `dependabot.yml`, deliberately: these packages declare ranges with no Python lockfile, and Dependabot's pip handling rewrites a
+  range's lower bound to the latest release, which would undo the floors set in 0.38.0; the only lockfile is for development tools, which
+  the audit covers.
+
+### Verified
+
+- The audit, run for real: the oldest allowed Python versions with their dependencies (16 packages) and the newest a fresh install
+  resolves (20 packages) have no known vulnerabilities, on Python 3.14; as a control, the old `Pillow==10.0.0` floor makes it fail. The
+  npm peers are clean at their oldest and newest versions after the `@aws-sdk/client-s3` floor change above.
+- The whole suite passes on Python 3.14 at the release-candidate version: 1005 passed, 2 skipped, against PostgreSQL 16, MySQL 8.0.46 and an
+  S3 server (3.11 to 3.14 passed at 0.38.0, and no code changed since). Both distributions build, pass `twine check`, and say
+  `Version: 1.0.0rc1`, `Requires-Python: >=3.11` and Beta.
+
 ## django-zerobucket [0.5.0] - 2026-12-05
 
 **The serving views now do HTTP caching**, like the npm package's HTTP handler: they were a full download on every request.
