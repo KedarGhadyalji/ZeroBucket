@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import BinaryIO, Union
 
+from ._backend_options import reject_options_given_with_a_backend
 from ._ids import is_valid_id
 from .adapters.base import StorageBackend
 from .adapters.postgres import (
@@ -185,6 +186,19 @@ class ZeroBucket:
         backend: StorageBackend | None = None,
     ) -> None:
         if backend is not None:
+            reject_options_given_with_a_backend(
+                "ZeroBucket",
+                database_url,
+                max_retries=max_retries,
+                retry_base_delay=retry_base_delay,
+                dedup=dedup,
+                pool_min_size=pool_min_size,
+                pool_max_size=pool_max_size,
+                pool_timeout=pool_timeout,
+                auto_migrate=auto_migrate,
+                on_operation=on_operation,
+                object_storage=object_storage,
+            )
             self._backend = backend
         elif database_url is not None:
             self._backend = PostgresBackend(

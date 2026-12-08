@@ -53,6 +53,7 @@ import inspect
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import BinaryIO
 
+from ._backend_options import reject_options_given_with_a_backend
 from ._ids import is_valid_id
 from .adapters.base_async import AsyncStorageBackend
 from .adapters.postgres_async import AsyncPostgresBackend
@@ -126,6 +127,19 @@ class AsyncZeroBucket:
         backend: AsyncStorageBackend | None = None,
     ) -> None:
         if backend is not None:
+            reject_options_given_with_a_backend(
+                "AsyncZeroBucket",
+                database_url,
+                max_retries=max_retries,
+                retry_base_delay=retry_base_delay,
+                dedup=dedup,
+                pool_min_size=pool_min_size,
+                pool_max_size=pool_max_size,
+                pool_timeout=pool_timeout,
+                auto_migrate=auto_migrate,
+                on_operation=on_operation,
+                object_storage=object_storage,
+            )
             self._backend = backend
         elif database_url is not None:
             self._backend = AsyncPostgresBackend(
