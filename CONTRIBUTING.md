@@ -71,6 +71,23 @@ automatically (and `.env.local`, and the same two files inside `packages/typescr
 - No claims of performance or storage savings without numbers in
   `benchmarks/RESULTS.md` to back them
 
+## Dependency audit
+
+A dependency range sets the OLDEST version a user can install, so that is the version that has to be free of published
+advisories (a user can install `Pillow>=13.0.0` at exactly 13.0.0). The `Dependency audit` workflow checks that every week, and
+whenever a range changes on main: for the Python packages and the npm peer dependencies it audits both the oldest versions the
+ranges allow, with their own dependencies, and the newest, and it audits the npm development tree for moderate findings and up.
+It is not part of the pull-request checks on purpose, so a new advisory never turns an unrelated PR red. To run a part by hand:
+
+```bash
+python scripts/audit_dependencies.py npm-floors      # also npm-latest; needs npm
+python scripts/audit_dependencies.py pypi-floors     # prints the oldest allowed pins; pip-audit does the rest (see audit.yml)
+```
+
+When it fails because an old version has gained an advisory, raise the floor in `pyproject.toml` or `package.json` to the first
+version that is clean, and say so in the CHANGELOG: do not ignore the finding. The one floor it skips on purpose is Django's,
+because Django's security patch levels are for the application to keep up with.
+
 ## Reporting security issues
 
 See [SECURITY.md](SECURITY.md) -- please do not open a public issue for

@@ -1,0 +1,80 @@
+name: Dependency audit
+
+# Is the OLDEST version our dependency ranges still allow free of published advisories, and is the newest?
+#
+# That is a different question from the one `npm audit` or Dependabot answers, which look at what is installed
+# (a lockfile) and never at what a range such as `Pillow>=13.0.0` still lets a user install. A user can install 13.0.0,
+# so that is the version that has to be clean. The helper does the checking: scripts/audit_dependencies.py.
+#
+# It is deliberately NOT part of ci.yml: a new advisory published on a Tuesday must not turn an unrelated pull request
+# red. It runs weekly, whenever a dependency range changes on main, and on demand. A failed scheduled run is emailed by
+# GitHub to whoever last edited the schedule, which is how a new advisory reaches a person.
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays, 05:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "packages/*/pyproject.toml"
+      - "packages/typescript/package.json"
+      - "packages/typescript/package-lock.json"
+      - "scripts/audit_dependencies.py"
+      - ".github/workflows/audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: python -m pip install pip-audit
+
+      # The oldest versions the ranges allow, resolved WITH their own dependencies (botocore, urllib3, ...), because a
+      # vulnerable transitive dependency reaches the user just the same.
+      - name: Oldest allowed versions
+        run: |
+          python scripts/audit_dependencies.py pypi-floors | tee floors.txt
+          pip install --dry-run --ignore-installed --quiet --report floors-report.json -r floors.txt
+          python scripts/audit_dependencies.py pypi-latest floors-report.json | tee floors-resolved.txt
+          pip-audit -r floors-resolved.txt --no-deps --disable-pip
+
+      # What `pip install zerobucket[all extras] django-zerobucket` resolves today.
+      - name: Newest versions
+        run: |
+          pip install --dry-run --ignore-installed --quiet --report latest-report.json \
+            "./packages/python[heic,s3,mysql,mysql-async,sqlite-async]" ./packages/django-zerobucket
+          python scripts/audit_dependencies.py pypi-latest latest-report.json | tee latest.txt
+          pip-audit -r latest.txt --no-deps --disable-pip
+
+  npm:
+    name: npm dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      # The package ships no dependencies of its own: everything users add is an optional peer dependency. These two steps
+      # install the oldest and the newest version each peer range allows, in a scratch project, and run `npm audit` on it.
+      - name: Oldest allowed peer versions
+        run: python scripts/audit_dependencies.py npm-floors
+      - name: Newest peer versions
+        run: python scripts/audit_dependencies.py npm-latest
+
+      # The development tree (vitest, tsup, ...) never reaches a user, so only moderate and above fail the run.
+      - name: Development tree
+        working-directory: packages/typescript
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=moderate
