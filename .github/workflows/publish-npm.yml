@@ -25,12 +25,28 @@ jobs:
 
       # Node 24 bundles npm 11.x. Trusted publishing needs npm >= 11.5.1, and
       # Node 22's bundled npm 10.x silently fails with ENEEDAUTH.
+      #
+      # NO `registry-url` here, on purpose. With it, setup-node writes `//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}` to
+      # an .npmrc and sets NODE_AUTH_TOKEN to the placeholder XXXXX-XXXXX-XXXXX-XXXXX. npm then sends that fake token instead of
+      # doing the OIDC exchange, and the registry answers the publish with `E404 Not found` (it reports "not authorised" as
+      # "not found"). That is exactly what the first real use of this workflow, for 1.0.0-rc.1, did. Without registry-url npm
+      # uses its default registry, https://registry.npmjs.org/, and has no token to prefer over OIDC.
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           cache: npm
           cache-dependency-path: packages/typescript/package-lock.json
+
+      # The mistake above is easy to make again (someone adds registry-url back, or a NODE_AUTH_TOKEN secret), and it fails late and
+      # confusingly, so fail early and say why.
+      - name: No npm token may be configured (it would be used instead of OIDC)
+        run: |
+          if [ -n "${NODE_AUTH_TOKEN:-}" ] || grep -qs "_authToken" "${NPM_CONFIG_USERCONFIG:-/nonexistent}" "$HOME/.npmrc" .npmrc; then
+            echo "::error title=An npm auth token is configured::npm would use it instead of the OIDC trusted-publishing exchange, and the publish would fail with E404. Remove registry-url from actions/setup-node and any NODE_AUTH_TOKEN."
+            exit 1
+          fi
+          echo "registry: $(npm config get registry)"
+          echo "No npm token is configured, so npm will use the OIDC exchange."
 
       - name: Verify npm supports trusted publishing (>= 11.5.1)
         run: |
@@ -69,7 +85,7 @@ jobs:
       # A prerelease (1.0.0-rc.1) must never become `latest`, the version everyone gets from `npm install zerobucket`. npm 11
       # refuses to publish one without an explicit --tag (older npm would have made it `latest` silently), so say which tag:
       # prereleases go to `next`, stable versions to `latest`. A release candidate is installed with `npm install zerobucket@next`.
-      # No NODE_AUTH_TOKEN. Provenance is attached automatically under trusted publishing.
+      # No token of any kind: npm exchanges this job's OIDC identity for a short-lived publish token, and attaches provenance.
       - name: Publish
         if: steps.published.outputs.exists != 'true'
         run: |
