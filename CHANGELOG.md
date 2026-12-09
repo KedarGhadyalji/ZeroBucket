@@ -51,6 +51,12 @@ version sequence from 0.1.0.
 - **The publish workflow now chooses the dist-tag.** A prerelease version goes to `next` and a stable one to `latest`. Before, it ran a
   bare `npm publish`: npm 11 (which the workflow uses) refuses a prerelease without `--tag`, and npm 10 would have made it `latest`
   without a word (both checked). It also prints the dist-tags afterwards.
+- **The publish workflow no longer configures an npm token.** The first real use of the trusted-publishing route, for this release,
+  failed with `E404 Not found` on the publish request: `actions/setup-node`'s `registry-url` writes an `.npmrc` line
+  `_authToken=${NODE_AUTH_TOKEN}` and sets `NODE_AUTH_TOKEN` to the placeholder `XXXXX-XXXXX-XXXXX-XXXXX`, so npm sent that fake token
+  instead of doing the OIDC exchange, and the registry reports "not authorised" as "not found". Every earlier version had been published
+  by hand, so this route had never been exercised. `registry-url` is gone, and a new first step fails the run with a plain message if
+  any npm token is configured (an `.npmrc` `_authToken` or `NODE_AUTH_TOKEN`), instead of failing late and confusingly.
 - A weekly **dependency audit** workflow (see the Python 1.0.0rc1 entry).
 
 ### Verified
